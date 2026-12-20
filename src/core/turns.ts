@@ -1,5 +1,5 @@
 import { draw } from './random'
-import { player } from './validation'
+import { ensure, player } from './validation'
 import type { Context, Phase, Player, Room, Turn, Outcome, Power } from './types'
 
 export const handLimit = 3
@@ -31,23 +31,26 @@ export function enter(ctx: Context, phase: Phase, duration?: number) {
 export function startTurn(ctx: Context) {
   const s = ctx.state
   const id = s.order[s.index % s.order.length]
+  s.bonus = null
   s.turn = blankTurn(id)
   enter(ctx, 'pick')
   ctx.events.push({ type: 'turn', player: id })
 }
 export function score(ctx: Context, p: Player, delta: number) {
   p.points += delta
-  if (delta) ctx.events.push({ type: 'score', player: p.id, delta })
+  ctx.events.push({ type: 'score', player: p.id, delta })
 }
 export function giveCard(p: Player, card: Power) {
   if (p.hand.length < handLimit) p.hand.push(card)
   else p.offers.push(card)
 }
-export function reward(ctx: Context, p: Player, reason: 'gold' | 'catchup') {
+export function reward(ctx: Context, p: Player, reason: 'gold' | 'catchup' | 'bonus') {
   const pool = ctx.state.settings.powers
   if (!pool.length) return
-  giveCard(p, draw(ctx.state, pool))
+  const card = draw(ctx.state, pool)
+  giveCard(p, card)
   ctx.events.push({ type: 'reward', player: p.id, reason })
+  return card
 }
 export function reveal(ctx: Context) {
   const box = ctx.state.turn.box!
@@ -63,7 +66,7 @@ export function record(ctx: Context, outcome: Outcome, delta = 0, bonus = 0) {
   const s = ctx.state
   const t = s.turn
   const b = t.box!
-  const hidden = outcome === 'absent' || outcome === 'flagged' || outcome === 'blocked'
+  const hidden = outcome === 'absent' || outcome === 'void' || outcome === 'blocked'
   s.history.push({
     turn: s.index + 1,
     box: b.id,
@@ -88,9 +91,9 @@ export function record(ctx: Context, outcome: Outcome, delta = 0, bonus = 0) {
 }
 export function skip(ctx: Context) {
   const p = player(ctx.state, ctx.state.turn.performer)
-  const delta = p.skips++ === 0 ? 0 : -1
-  score(ctx, p, delta)
-  record(ctx, 'skipped', delta)
+  ensure(p.skips < 3, 'All three skips are used. You can always decline and go to a vote.')
+  p.skips++
+  record(ctx, 'skipped')
   enter(ctx, 'result')
 }
 export function nextTurn(ctx: Context) {

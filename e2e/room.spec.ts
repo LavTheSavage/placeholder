@@ -156,8 +156,8 @@ test('two Trystero peers play through a rematch with a profile photo and refresh
     await expect(other.locator('.pickup')).toHaveCount(0)
     await btn(host, 'Next turn').click()
     await other.locator('.sealed').first().click()
-    await expect(btn(other, 'Skip (free)')).toBeEnabled({ timeout: 9000 })
-    await btn(other, 'Skip (free)').click()
+    await expect(btn(other, 'Skip (3 left)')).toBeEnabled({ timeout: 9000 })
+    await btn(other, 'Skip (3 left)').click()
     await finish(host, guest, info)
     await expect(guest.locator('.replay li')).toHaveCount(2)
     await expect(guest.getByText('Written by Mina')).toBeVisible()
@@ -198,7 +198,7 @@ test('two Trystero peers play through a rematch with a profile photo and refresh
     await b.close()
   }
 })
-test('hosted build handles duplicate names, a spectator, Block, discard and a timed-out vote', async ({
+test('hosted build handles duplicate names, a spectator, Block and reopening a timed-out vote', async ({
   browser,
 }, info) => {
   test.setTimeout(105000)
@@ -271,11 +271,11 @@ test('hosted build handles duplicate names, a spectator, Block, discard and a ti
     await second.locator('.sealed').first().click()
     await expect(btn(second, 'Vote now')).toBeEnabled({ timeout: 9000 })
     const before = await second.locator('.flipped h2').innerText()
-    await btn(first, 'Uncomfortable? Discard').click()
-    await expect(second.locator('.flipped h2')).not.toHaveText(before)
+    await expect(first.getByRole('button', { name: /Discard/ })).toHaveCount(0)
     await btn(second, 'Vote now').click()
     await expect(btn(host, 'Reopen vote')).toBeVisible({ timeout: 6000 })
-    await btn(host, 'Nope').click()
+    await btn(host, 'Reopen vote').click()
+    await btn(first, 'Nope').click()
     await expect(btn(late, 'Like')).toHaveCount(0)
     await Promise.all([host, friend].map((p) => btn(p, 'Dislike').click()))
     // Let the existing peers stay connected while the host loses the static site.
@@ -289,9 +289,9 @@ test('hosted build handles duplicate names, a spectator, Block, discard and a ti
     await expect(host.locator('.intro .medal')).toBeVisible()
     await expect(late.locator('.intro .mini')).toBeVisible()
     await expect(late.locator('option[value=mine]')).toHaveCount(0)
-    await expect(late.locator('.replay li')).toHaveCount(3)
+    await expect(late.locator('.replay li')).toHaveCount(2)
     await expect(late.getByText('0 likes · 2 dislikes')).toBeVisible()
-    await expect(late.getByText(before, { exact: true })).toHaveCount(0)
+    await expect(late.getByText(before, { exact: true })).toBeVisible()
     await btn(late, 'Scores').click()
     await expect(late.locator('.leaders li')).toHaveCount(2)
     await btn(host, 'Play again').click()

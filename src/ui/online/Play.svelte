@@ -8,6 +8,7 @@
   import Score from './Score.svelte'
   import Icon from './Icon.svelte'
   import Burst from './Burst.svelte'
+  import Dock from '../phone/Dock.svelte'
   import ScreenDeck from '../screen/ScreenDeck.svelte'
   import Boxes from './Boxes.svelte'
   import twists from '../../data/twists.json'
@@ -150,7 +151,7 @@
   }
 </script>
 
-<div class={['match', { crowded: players.length > 6 }]}>
+<div class={['match', { crowded: players.length > 6, handset: !!me && !game.screen }]}>
   <div class="left column">
     {#key v.turn + '-' + active.id}
       <div class="turn-info">
@@ -163,11 +164,34 @@
         </div>
       </div>
     {/key}
+    {#if me && !game.screen}
+      <div class="pocket">
+        <b>
+          {game.canManage
+            ? 'You’re hosting'
+            : game.controller
+              ? 'Host · ' + (players.find((p) => p.id === game.captain)?.name ?? 'Connecting…')
+              : game.profile.name}
+        </b><span>
+          {3 - (players.find((p) => p.id === game.id)?.skips ?? 0)}
+          {(players.find((p) => p.id === game.id)?.skips ?? 0) === 2 ? 'skip' : 'skips'} left
+        </span>
+      </div>
+    {/if}
+    {#if game.canManage && v.canBonus}
+      <button
+        class="play-mini mint"
+        disabled={game.managing || pending}
+        onclick={() => game.admin({ type: 'chooseBonus' })}
+      >
+        <Icon name="dice" />Play a minigame<Icon name="star" />
+      </button>
+    {/if}
     {#if pickup}<b class="pickup" role="status"><Icon name="star" />{pickup}</b>{/if}
     {#if !me && !game.screen}<p class="hint">You’re watching. You’ll play in the next game.</p>{/if}
     {#if !active.online && ['pick', 'perform'].includes(phase)}
       <p>{active.name} is reconnecting…</p>
-      {#if game.isHost}<button onclick={() => game.admin({ type: 'forfeitAbsent' })}>
+      {#if game.canManage}<button onclick={() => game.admin({ type: 'forfeitAbsent' })}>
           Pass this turn for free
         </button>{/if}
     {/if}
@@ -233,8 +257,11 @@
             <Icon name="timer" />Start {duration}s timer
           </button>{/if}
         <div class="button-row">
-          <button disabled={opening || pending} onclick={() => game.act({ type: 'skip' })}>
-            {active.skips ? 'Skip (−1)' : 'Skip (free)'}
+          <button
+            disabled={opening || pending || active.skips >= 3}
+            onclick={() => game.act({ type: 'skip' })}
+          >
+            {active.skips >= 3 ? 'No skips left' : 'Skip (' + (3 - active.skips) + ' left)'}
           </button>
           <button
             disabled={opening || pending}
@@ -244,16 +271,16 @@
             Vote now<Icon name="check" />
           </button>
         </div>
+        {#if active.skips >= 3}<p class="hint">You can always say no and tap Vote now.</p>{/if}
       {:else if game.demo}
         <div class="button-row">
-          <button disabled={opening} onclick={() => game.simulate({ type: 'skip' })}>Skip (free)</button>
+          <button disabled={opening} onclick={() => game.simulate({ type: 'skip' })}>
+            Skip (3 left)
+          </button>
           <button class="mint" disabled={opening} onclick={() => game.simulate({ type: 'finish' })}>
             Vote now<Icon name="check" />
           </button>
         </div>
-        <button class="text-button" disabled={opening} onclick={() => game.simulate({ type: 'flag' })}>
-          Uncomfortable? Discard
-        </button>
       {:else}<p>{active.name} will start the vote.</p>{/if}
     {:else if vote || phase === 'rating'}
       <p class="eyebrow">{vote ? 'Completion vote' : 'Private rating'}</p>
@@ -300,18 +327,22 @@
       {:else}<p class="hint">Only the total counts. Your own dare earns no self-vote.</p>{/if}
     {:else if phase === 'decision'}
       <h2>No votes came in.</h2>
-      {#if game.isHost}
-        <button class="mint" onclick={() => game.admin({ type: 'resolve', decision: 'reopen' })}>
+      {#if game.canManage}
+        <button
+          class="mint"
+          disabled={game.managing}
+          onclick={() => game.admin({ type: 'resolve', decision: 'reopen' })}
+        >
           Reopen vote
         </button>
-        <div class="button-row">
-          <button onclick={() => game.admin({ type: 'resolve', decision: 'nope' })}>Nope</button><button
-            onclick={() => game.admin({ type: 'resolve', decision: 'done' })}
-          >
-            Done
-          </button>
-        </div>
-      {:else}<p>The host can reopen or decide the vote.</p>{/if}
+        <button
+          disabled={game.managing}
+          onclick={() => game.admin({ type: 'resolve', decision: 'void' })}
+        >
+          Discard vote
+        </button>
+        <p class="hint">End this turn without points or a skip.</p>
+      {:else}<p>Waiting for the phone host to reopen or discard this vote.</p>{/if}
     {:else if phase === 'result' && last}
       {#if last.outcome === 'done'}<Burst />{/if}
       <p class="eyebrow">Box {last.box} · {active.name}</p>
@@ -320,8 +351,8 @@
           ? 'Nailed it!'
           : last.outcome === 'nope'
             ? 'Better luck next time!'
-            : last.outcome === 'flagged'
-              ? 'Dare discarded'
+            : last.outcome === 'void'
+              ? 'Vote discarded'
               : last.outcome === 'blocked'
                 ? 'Blocked!'
                 : last.outcome === 'absent'
@@ -335,8 +366,13 @@
       {#if last.outcome === 'done' || last.outcome === 'nope'}
         <p>{last.completion.yes} Done · {last.completion.no} Nope</p>
       {/if}
-      {#if game.isHost}
-        <button data-advance class="yellow" disabled={hold} onclick={() => game.admin({ type: 'next' })}>
+      {#if game.canManage}
+        <button
+          data-advance
+          class="yellow"
+          disabled={hold || game.managing || pending}
+          onclick={() => game.admin({ type: 'next' })}
+        >
           {v.turn === v.settings.rounds * v.order.length ? 'Start awards' : 'Next turn'}<Icon
             name="arrow"
           />
@@ -346,11 +382,6 @@
             ? 'The host starts the awards.'
             : 'The host starts the next turn.'}
         </p>{/if}
-    {/if}
-    {#if me && ['perform', 'completion', 'decision', 'rating'].includes(phase)}
-      <button class="text-button" disabled={pending || hold} onclick={() => game.act({ type: 'flag' })}>
-        Uncomfortable? Discard
-      </button>
     {/if}
   </section>
   <aside class="extras column">
@@ -378,7 +409,37 @@
   </aside>
 </div>
 
+{#if me && !game.screen}<Dock {game} />{/if}
+
 <style>
+  .play-mini {
+    align-self: center;
+    min-width: min(100%, 265px);
+    font-size: 1.08rem;
+    gap: 12px;
+  }
+  .play-mini :global(svg:last-child) {
+    fill: var(--marigold);
+  }
+  .pocket {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 650;
+  }
+  .pocket span {
+    background: var(--sheet);
+    padding: 4px 12px;
+    border: 2px solid;
+    border-radius: 18px;
+    font-size: 0.92rem;
+    flex: none;
+  }
+  .pocket b {
+    font-size: 1.05rem;
+  }
+
   .score-head h3,
   .upnext {
     display: flex;

@@ -26,7 +26,7 @@ it('shows the exact voter whose ballot is taken, in every practice seat', () => 
 })
 
 import { savePractice, loadPractice } from './checkpoint'
-it('rebuilds all six turns, both ballots, discards and final scores after refresh', () => {
+it('rebuilds all six turns, both ballots, skips and final scores after refresh', () => {
   for (const seed of [7, 0, 0xffffffff]) {
     let s = practice(seed)
     function roundtrip() {
@@ -41,7 +41,7 @@ it('rebuilds all six turns, both ballots, discards and final scores after refres
       roundtrip()
       const actor = s.turn.performer
       if (i === 5 || i === 2) s = apply(s, { type: 'skip', actor })
-      else if (i === 3) s = apply(s, { type: 'flag', actor })
+      else if (i === 3) s = apply(s, { type: 'skip', actor })
       else {
         s = apply(s, { type: 'finish', actor })
         roundtrip()

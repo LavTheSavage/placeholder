@@ -27,12 +27,12 @@ test('fast second tap cannot cast the next vote, even after a reload', async ({ 
   await expect(page.locator('.vote-label')).toContainText('2 of 3')
   await page.reload()
   await expect(page.locator('.vote-label')).toContainText('2 of 3')
-  await button(page, 'Uncomfortable? Discard').tap()
-  await expect(page.locator('.panel h2')).toHaveText('Dare discarded')
-  await expect(page.locator('.scores strong')).toHaveText(['0', '0', '0'])
+  await button(page, 'Like').tap()
+  await button(page, 'Like').tap()
+  await expect(page.locator('.panel h2')).toHaveText('Nailed it! +2')
 })
 
-test('six turns, skips, discard, ties, rating, final scoreboard and rematch work offline', async ({
+test('six turns, free skips, ties, rating, final scoreboard and rematch work offline', async ({
   page,
 }) => {
   const errors: string[] = []
@@ -43,8 +43,8 @@ test('six turns, skips, discard, ties, rating, final scoreboard and rematch work
   await open(page)
   for (let i = 1; i <= 6; i++) {
     if (i > 1) await button(page, 'Open box ' + i).tap()
-    if (i === 1 || i === 4) await button(page, i === 1 ? 'Skip (free)' : 'Skip (−1)').tap()
-    else if (i === 2) await button(page, 'Uncomfortable? Discard').tap()
+    if (i === 1 || i === 4) await button(page, i === 1 ? 'Skip (3 left)' : 'Skip (2 left)').tap()
+    else if (i === 2) await button(page, 'Skip (3 left)').tap()
     else {
       for (const name of ['Vote now', 'Done!', 'Nope', 'Like', 'Dislike', 'Like'])
         await button(page, name).tap()
@@ -53,7 +53,7 @@ test('six turns, skips, discard, ties, rating, final scoreboard and rematch work
     await button(page, i === 6 ? 'Final scores' : 'Next turn').tap()
   }
   await expect(page.locator('li.winner')).toContainText('Mina')
-  await expect(page.locator('.results strong:last-child')).toHaveText(['4 pts', '2 pts', '-1 pts'])
+  await expect(page.locator('.results strong:last-child')).toHaveText(['4 pts', '2 pts', '0 pts'])
   await page.reload()
   await expect(page.locator('li.winner')).toContainText('Mina')
   await button(page, 'Play again').tap()
@@ -80,8 +80,8 @@ test('keyboard and touch continue working with unavailable browser storage', asy
   await button(page, 'Nope').tap()
   await button(page, 'Nope').tap()
   await expect(page.locator('.vote-label')).toContainText('1 of 3')
-  await button(page, 'Uncomfortable? Discard').tap()
-  await expect(page.locator('.panel h2')).toHaveText('Dare discarded')
+  for (let i = 0; i < 3; i++) await button(page, 'Dislike').tap()
+  await expect(page.locator('.panel h2')).toHaveText('Close one!')
 })
 
 test('box grid fits narrow, landscape and desktop screens', async ({ page }) => {

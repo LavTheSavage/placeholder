@@ -23,7 +23,7 @@
     game.notice = ''
     intent = mode
     if (mode !== 'player') {
-      if (!acknowledged) return safety.showModal()
+      if (mode === 'demo' && !acknowledged) return safety.showModal()
       if (mode === 'demo') game.startDemo()
       else void game.startScreen()
       return
@@ -138,7 +138,7 @@
     Keep dares safe, legal and respectful. Stay seated on buses and give people around you space. Only
     use photos you have permission to share.
   </p>
-  <p>Anyone can discard an uncomfortable dare for free. No explanation needed.</p>
+  <p>You have three free skips per match. You can always decline a dare and go to a vote.</p>
   <div class="button-row">
     <button onclick={() => safety.close()}>Back</button><button
       class="mint"

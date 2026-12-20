@@ -16,9 +16,9 @@ import {
   type Transport,
 } from './Transport'
 
-const roomKey = 'dp:online:4'
-const scoreKey = 'dp:lastscores:4'
-const draftKey = 'dp:lobby-draft:4'
+const roomKey = 'dp:online:5.1'
+const scoreKey = 'dp:lastscores:5'
+const draftKey = 'dp:lobby-draft:5.1'
 type Draft = { code: string; id: string; stage: number; fields: string[] }
 export const blank: Profile = { name: '', avatar: 'tiger', photo: '' }
 export function read<T>(key: string, local = false): T | null {
@@ -72,10 +72,20 @@ export class Session {
   isHost = $derived(Boolean(this.id) && this.id === this.host)
   screen = $state(false)
   demo = $state(false)
+  captain = $state('')
+  passive = $derived(this.screen && !this.demo)
+  canManage = $derived(this.demo || (!this.screen && !!this.id && this.captain === this.id))
+  managing = $state(false)
+  private requestedAt = 0
+  private requestedRev = -1
+  private confirmedRev = -1
+  private controlFloor = 0
   controller = $derived(
     !this.isHost && !!this.view && !this.view.players.some((p) => p.id === this.host),
   )
   boxPage = $state(0)
+  // Keep concealed Peek text covered across the chooser, prizes and reconnect.
+  coveredPeek = $state(false)
   private autoAt = 0
   private room: Room | null = null
   // Room, seat and lobby stage must all match before unsent text is restored.
@@ -152,6 +162,12 @@ export class Session {
       reloading?.type === 'reload'
     ) {
       void this.start(saved.profile, saved.code, saved)
+    } else if (
+      document.body?.dataset.screen ||
+      (new URL(location.href).searchParams.has('screen') && !link.code)
+    ) {
+      // A copied address with a room fragment is an invitation on another device, even on reload.
+      void this.startScreen()
     }
   }
   startScreen() {
@@ -172,9 +188,14 @@ export class Session {
     this.publish()
     this.interval = setInterval(() => this.pulse(), 200)
   }
+  demoEntry(value: import('../core/bonus').Attempt) {
+    if (this.demo && this.room?.phase === 'mini') {
+      this.clock()
+      this.commit(dispatch(this.room, { type: 'attempt', value, actor: this.room.order[0] }))
+    }
+  }
   simulate(
-    action:
-      Extract<PlayerAction, { type: 'openBox' }> | { type: 'finish' | 'skip' | 'startTimer' | 'flag' },
+    action: Extract<PlayerAction, { type: 'openBox' }> | { type: 'finish' | 'skip' | 'startTimer' },
   ) {
     if (!this.demo || !this.room) return
     this.clock()
@@ -311,6 +332,7 @@ export class Session {
   private disconnected() {
     if (this.status === 'playing') {
       this.status = 'lost'
+      this.managing = false
       this.measuredOffset = null
       this.pending = false
       this.since = now()
@@ -352,6 +374,54 @@ export class Session {
       if (!this.attached.has(id)) return
       this.lastSeen.set(id, now())
       if (!member.online) this.commit(hostAction(this.room, { type: 'presence', id, online: true }))
+      if (msg.kind === 'manage') {
+        const command = msg.command
+        // Only the elected phone can send room commands. Never expose join,
+        // presence, the clock or an arbitrary actor over the control channel.
+        if (
+          !this.passive ||
+          this.captain !== id ||
+          !Number.isSafeInteger(msg.rev) ||
+          msg.rev < this.controlFloor ||
+          msg.rev > this.rev ||
+          !command ||
+          typeof command !== 'object' ||
+          'actor' in command ||
+          ![
+            'start',
+            'next',
+            'playAgain',
+            'configure',
+            'resolve',
+            'remove',
+            'forfeitAbsent',
+            'chooseBonus',
+            'cancelBonus',
+            'bonus',
+            'end',
+          ].includes(command.type) ||
+          (command.type === 'remove' && !this.room.players.some((p) => p.id === command.id && !p.online))
+        ) {
+          this.wire?.send(id, {
+            kind: 'error',
+            forRev: msg.rev,
+            message: 'The room changed. Check the current host and try again.',
+          })
+          this.sendView(id)
+          return
+        }
+        if (command.type === 'end') {
+          this.stop()
+          void this.startScreen()
+          return
+        }
+        this.admin(command, msg.rev)
+        if (this.notice) {
+          this.wire?.send(id, { kind: 'error', message: this.notice, forRev: msg.rev })
+          this.notice = ''
+        }
+        return
+      }
       if (msg.kind === 'page') {
         // A controller may mirror a page of sealed gifts, never its preview or choice.
         if (
@@ -389,7 +459,7 @@ export class Session {
         if (!r.ok) {
           this.wire?.send(id, { kind: 'error', message: r.error })
           this.sendView(id)
-        } else this.commit(r)
+        } else this.commit(r, msg.action.type === 'offer' || msg.action.type === 'submitDares')
       }
       return
     }
@@ -406,8 +476,11 @@ export class Session {
       }
       this.notice = message
     } else if (msg.kind === 'error') {
+      if (msg.forRev !== undefined) {
+        if (!this.managing || msg.forRev !== this.requestedRev) return
+        this.managing = false
+      } else this.pending = false
       this.notice = msg.message
-      this.pending = false
     } else if (msg.kind === 'closed') this.finishSession()
     else if (msg.kind === 'picture') {
       const look = safeLook(msg.look)
@@ -417,6 +490,8 @@ export class Session {
       if (!msg.state?.players?.some((p) => p.id === this.id)) return
       const before = this.view?.me?.ticket
       const after = msg.state.me?.ticket
+      this.captain = msg.captain
+      if (msg.confirmed === this.requestedRev || !this.canManage) this.managing = false
       this.rev = msg.rev
       if (before?.sequence !== after?.sequence || before?.stage !== after?.stage) this.pending = false
       this.display(msg.state)
@@ -438,7 +513,14 @@ export class Session {
     }
   }
   private sendView(id: string) {
-    if (this.room) this.wire?.send(id, { kind: 'view', state: liveView(this.room, id), rev: this.rev })
+    if (this.room)
+      this.wire?.send(id, {
+        kind: 'view',
+        state: liveView(this.room, id),
+        rev: this.rev,
+        captain: this.captain,
+        ...(id === this.captain && this.confirmedRev >= 0 ? { confirmed: this.confirmedRev } : {}),
+      })
   }
   private sendLooks(to: string) {
     for (const p of this.room?.players ?? [])
@@ -461,6 +543,7 @@ export class Session {
   }
   private display(v: Snapshot) {
     if (this.screen && (this.view?.turn !== v.turn || v.phase !== 'pick')) this.boxPage = 0
+    if (!['pick', 'choosing', 'prize', 'mini'].includes(v.phase)) this.coveredPeek = false
     if (!this.demo && v.phase !== 'lobby' && (!this.view || this.view.phase === 'lobby'))
       write(draftKey, null)
     if (!this.room) {
@@ -490,20 +573,31 @@ export class Session {
       write(scoreKey, this.savedScores)
     }
   }
-  private publish() {
+  private publish(personalOnly = false) {
     if (!this.room) return
     this.rev++
-    this.display(liveView(this.room, this.id))
+    // A private hand decision or saved draft should not invalidate an
+    // unrelated command from the phone host. Transitions still close the gate.
+    if (!personalOnly) this.controlFloor = this.rev
+    if (this.passive) {
+      const online = this.room.players.filter((p) => p.online)
+      const active = online.filter((p) => !p.spectator)
+      const pool = active.length ? active : online
+      if (!pool.some((p) => p.id === this.captain)) this.captain = pool[0]?.id ?? ''
+    } else this.captain = this.id
+    const testing = this.demo && ['mini', 'prize'].includes(this.room.phase)
+    this.display(liveView(this.room, testing ? this.room.order[0] : this.id))
     this.stamp()
     for (const p of this.room.players) if (p.online && p.id !== this.id) this.sendView(p.id)
   }
-  private commit(r: Result) {
+  private commit(r: Result, personalOnly = false, confirmed?: number) {
     if (!r.ok) {
       this.notice = r.error
       return false
     }
     this.room = r.state
-    this.publish()
+    if (confirmed !== undefined) this.confirmedRev = confirmed
+    this.publish(personalOnly)
     return true
   }
   private clock() {
@@ -514,10 +608,23 @@ export class Session {
       this.commit(hostAction(s, { type: 'tick', now: time }))
     else this.room = { ...s, now: time }
   }
-  admin(action: HostAction) {
-    if (!this.room) return
+  admin(action: HostAction, confirmed?: number) {
+    if (!this.room) {
+      if (!this.canManage || this.managing || this.status !== 'playing') return
+      this.managing = true
+      this.requestedAt = now()
+      this.requestedRev = this.rev
+      this.notice = ''
+      this.wire?.send(this.host, { kind: 'manage', rev: this.rev, command: action })
+      return
+    }
     this.notice = ''
     this.clock()
+    const outcome = hostAction(this.room, action)
+    if (!outcome.ok) {
+      this.notice = outcome.error
+      return
+    }
     if (action.type === 'remove') {
       this.attached.delete(action.id)
       this.lastSeen.delete(action.id)
@@ -532,7 +639,7 @@ export class Session {
       for (const id of this.attached) if (!keep.some((p) => p.id === id)) this.attached.delete(id)
       this.looks = Object.fromEntries(keep.map((p) => [p.id, this.looks[p.id]]))
     }
-    this.commit(hostAction(this.room, action))
+    this.commit(outcome, false, confirmed)
   }
   act(action: PlayerAction) {
     const ticket = this.view?.me?.ticket
@@ -540,7 +647,7 @@ export class Session {
     this.notice = ''
     if (this.room) {
       this.clock()
-      this.commit(playerAction(this.room, this.id, action, ticket))
+      this.commit(playerAction(this.room, this.demo ? this.room.order[0] : this.id, action, ticket))
     } else {
       this.pending = true
       this.pendingAt = now()
@@ -558,6 +665,11 @@ export class Session {
         this.autoAt = time + 650
       }
       return
+    }
+    if (this.managing && time - this.requestedAt > 5500) {
+      this.managing = false
+      this.notice = 'Waiting for a room update. Check the screen before retrying.'
+      this.wire?.send(this.host, { kind: 'sync' })
     }
     if (this.pending && time - this.pendingAt > 5500) {
       this.pending = false
@@ -650,6 +762,11 @@ export class Session {
     clearInterval(this.interval)
     this.id = this.host = this.code = this.secret = ''
     this.room = null
+    this.captain = ''
+    this.requestedRev = this.confirmedRev = -1
+    this.controlFloor = 0
+    this.coveredPeek = false
+    this.managing = false
     this.screen = this.demo = false
     this.boxPage = 0
     this.connected = false

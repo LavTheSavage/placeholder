@@ -1,5 +1,6 @@
 <script lang="ts">
   const shapes = {
+    dice: 'M3 3h18v18H3z M7 7h.2m9.6 0h.2M12 12h.2M7 17h.2m9.6 0h.2',
     screen: 'M3 4h18v13H3zM12 17v4m-5 0h10',
     full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
     shrink: 'M3 9h6V3m6 0v6h6m0 6h-6v6M9 21v-6H3',

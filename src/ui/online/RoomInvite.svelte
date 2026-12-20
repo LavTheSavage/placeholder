@@ -48,14 +48,26 @@
   <div>
     <span class="eyebrow">Room code</span>
     <strong data-testid="room-code">{game.code}</strong>
-    {#if hosted && canShare}
-      <button class="send" onclick={share}>Share invite<Icon name="arrow" /></button>
+    {#if !game.passive}
+      {#if hosted && canShare}
+        <button class="send" onclick={share}>Share invite<Icon name="arrow" /></button>
+      {/if}
+      <button class="text-button" onclick={copy}>
+        <Icon name="copy" />{copied ? 'Copied!' : hosted ? 'Copy join link' : 'Copy code'}
+      </button>
     {/if}
-    <button class="text-button" onclick={copy}>
-      <Icon name="copy" />{copied ? 'Copied!' : hosted ? 'Copy join link' : 'Copy code'}
-    </button>
   </div>
-  {#if matrix}
+  {#if matrix && game.passive}<div class="scan">
+      <svg
+        viewBox={'0 0 ' + matrix.size + ' ' + matrix.size}
+        role="img"
+        aria-label="Scan to join this room"
+        shape-rendering="crispEdges"
+      >
+        <path d={matrix.path} />
+      </svg>
+    </div>
+  {:else if matrix}
     <button
       class="scan"
       aria-label={expanded ? 'Shrink QR code' : 'Enlarge QR code'}

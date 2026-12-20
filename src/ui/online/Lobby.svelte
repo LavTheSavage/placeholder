@@ -51,6 +51,9 @@
     const text = changed ? [...fields] : null
     stored = untrack(() => game.keepDraft(text))
   })
+  $effect(() => {
+    if (editing && !game.canManage) rules.close()
+  })
   function undo() {
     invalid = -1
     error = ''
@@ -97,7 +100,8 @@
   <div class="column">
     <div class="section-head">
       <h1>Lobby</h1>
-      {#if game.isHost}<button
+      {#if game.canManage}<button
+          disabled={game.managing}
           onclick={() => {
             editing = true
             rules.showModal()
@@ -106,9 +110,25 @@
           <Icon name="settings" />Rules
         </button>{/if}
     </div>
+    {#if game.canManage}
+      <div class="quick">
+        <button
+          class="mint"
+          disabled={game.managing}
+          onclick={() =>
+            game.admin({
+              type: 'configure',
+              settings: { minimum: 0, rounds: 1, presets: 10, packs: ['home'], intensity: 'normal' },
+            })}
+        >
+          <Icon name="double" />Quick round
+        </button>
+        <span>One round, 10 presets, no writing required.</span>
+      </div>
+    {/if}
     {#if game.controller}
       <div class="controller">
-        <Icon name="screen" />Phone controller · {options.minimum
+        <Icon name="screen" />{game.canManage ? 'You control the shared screen' : 'Phone controller'} · {options.minimum
           ? 'Save your dares below.'
           : 'Ready to play! Dares are optional.'}
       </div>
@@ -122,14 +142,14 @@
         <div class="roster-item">
           <Portrait look={game.looks[p.id]} />
           <div class="player-name">
-            <strong>{p.name}</strong>{p.id === game.id ? ' (you)' : ''}{#if p.id === game.host}<small>
+            <strong>{p.name}</strong>{p.id === game.id ? ' (you)' : ''}{#if p.id === game.captain}<small>
                 Host
               </small>{/if}
           </div>
           <span class={['chip', { ready: p.online && p.ready }]}>
             {!p.online ? 'Away' : p.ready ? 'Ready' : 'Writing'}
           </span>
-          {#if game.isHost && p.id !== game.id && !p.online}<button
+          {#if game.canManage && p.id !== game.id && !p.online}<button
               class="round-button"
               aria-label={'Remove ' + p.name}
               onclick={() => game.admin({ type: 'remove', id: p.id })}
@@ -208,10 +228,10 @@
         {saved ? 'Dares saved' : submitted.length ? 'Update dares' : 'Save dares'}<Icon name="check" />
       </button>
     </form>
-    {#if game.isHost}
+    {#if game.canManage}
       <button
         class="wide yellow"
-        disabled={list.length < 2 || ready !== list.length || changed}
+        disabled={game.managing || list.length < 2 || ready !== list.length || changed}
         onclick={() => game.admin({ type: 'start' })}
       >
         Start game<Icon name="arrow" />
@@ -229,6 +249,19 @@
 </dialog>
 
 <style>
+  .quick {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .quick span {
+    font-size: 0.95rem;
+    flex: 1;
+    min-width: 130px;
+    font-weight: 650;
+  }
+
   .controller {
     background: var(--mint);
     padding: 12px 16px;

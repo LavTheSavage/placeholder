@@ -68,9 +68,7 @@
     board.focus({ preventScroll: true })
     board.scrollIntoView({ block: 'nearest' })
   }
-  function discard() {
-    update(apply(room, { type: 'flag', actor: voting ? voter!.id : active.id }))
-  }
+
   function choose(id: number) {
     if (first) {
       pickLater = id
@@ -196,7 +194,7 @@
                 disabled={waiting}
                 onclick={() => update(apply(room, { type: 'skip', actor: active.id }))}
               >
-                Skip {view.players.find((p) => p.id === active.id)?.skips ? '(−1)' : '(free)'}
+                Skip ({3 - view.players.find((p) => p.id === active.id)!.skips} left)
               </button>
               <button
                 class="primary"
@@ -234,11 +232,7 @@
                 ? 'Nailed it! +2'
                 : last.outcome === 'nope'
                   ? 'Close one!'
-                  : last.outcome === 'flagged'
-                    ? 'Dare discarded'
-                    : last.points
-                      ? 'Skipped. −1'
-                      : 'Free skip!'}
+                  : 'Free skip!'}
             </h2>
             {#if last.outcome === 'done' || last.outcome === 'nope'}
               <p>{last.completion.yes} Done · {last.completion.no} Nope</p>
@@ -255,9 +249,6 @@
               {/each}
             </ol>
             <button class="primary" disabled={waiting} onclick={restart}> Play again </button>
-          {/if}
-          {#if voting || view.phase === 'perform'}
-            <button class="flag" disabled={waiting} onclick={discard}>Uncomfortable? Discard</button>
           {/if}
         </div>
       {/if}
@@ -297,8 +288,8 @@
       Anyone can say no.
     </p>
     <p>
-      Share one device between three seats. Each player gets two turns. Pick a box and try the dare. Skip
-      once for free, then pay one point per skip. Discard anything uncomfortable for free.
+      Share one device between three seats. Each player gets two turns. Pick a box and try the dare. You
+      get three free skips. Passing on a dare is always OK.
     </p>
     <p>
       Pass the device for votes. A majority or tie earns two points. Then everyone rates the dare. In
@@ -764,15 +755,6 @@
   }
   .primary {
     background: var(--mint);
-  }
-  .flag {
-    background: none;
-    border: 0;
-    color: var(--secondary);
-    box-shadow: none;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    font-size: 0.95rem;
   }
   dialog {
     width: min(480px, 92%);

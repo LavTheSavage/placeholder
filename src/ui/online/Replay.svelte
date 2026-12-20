@@ -34,7 +34,7 @@
     nope: 'Nope',
     skipped: 'Skipped',
     blocked: 'Blocked',
-    flagged: 'Discarded',
+    void: 'Vote discarded',
     rerolled: 'Rerolled',
     absent: 'Passed',
   }
@@ -108,8 +108,8 @@
           </div>
         {:else}
           <p class="hint">
-            {row.outcome === 'flagged'
-              ? 'Discarded for comfort. Text and writer hidden.'
+            {row.outcome === 'void'
+              ? 'No votes came in. No points or skips used.'
               : 'This box has no public dare.'}
           </p>
         {/if}

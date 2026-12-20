@@ -42,8 +42,8 @@ export function loadPractice(raw: string | null) {
     let s = practice(seed)
     for (const [i, step] of steps.entries()) {
       s = select(s, step.box)
-      if (step.outcome === 'skipped' || step.outcome === 'flagged') {
-        s = apply(s, { type: step.outcome === 'skipped' ? 'skip' : 'flag', actor: s.turn.performer })
+      if (step.outcome === 'skipped') {
+        s = apply(s, { type: 'skip', actor: s.turn.performer })
       } else if (step.outcome !== 'perform') {
         s = apply(s, { type: 'finish', actor: s.turn.performer })
         const tally = (value: Tally, limit: number) => {

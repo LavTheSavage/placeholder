@@ -1,3 +1,4 @@
+import { finish } from './helpers'
 import { it, expect } from 'vitest'
 import { draw, random } from '../random'
 import { dispatch } from '../engine'
@@ -56,10 +57,10 @@ it.each([2, 3, 4, 5, 6, 7, 8, 9, 10])(
         const who = s.turn.performer
         if (s.phase === 'perform') {
           if (player(s, who).hand.includes('reroll')) attempt(power(who, 'reroll'))
-          if (roll(0.12)) s = go(s, { type: 'flag', actor: draw(rng, s.order) })
+          if (roll(0.12)) s = go(expire(finish(s)), { type: 'resolve', decision: 'void' })
         }
         if (s.phase === 'perform') {
-          s = go(s, { type: roll(0.13) ? 'skip' : 'finish', actor: who })
+          s = go(s, { type: roll(0.13) && player(s, who).skips < 3 ? 'skip' : 'finish', actor: who })
         }
         if (s.phase === 'completion') {
           for (const actor of s.order)
@@ -77,9 +78,7 @@ it.each([2, 3, 4, 5, 6, 7, 8, 9, 10])(
         const performed = s.history.filter((h) => h.performer === row.id)
         const wins = performed.filter((h) => h.outcome === 'done')
         const earned = wins.reduce((v, h) => v + 2 * h.multiplier, 0)
-        const penalties =
-          performed.filter((h) => h.outcome === 'rerolled').length +
-          Math.max(0, performed.filter((h) => h.outcome === 'skipped').length - 1)
+        const penalties = performed.filter((h) => h.outcome === 'rerolled').length
         const written = s.history.filter((h) => h.author === row.id)
         const bonus = written.reduce((v, h) => v + Math.min(3, h.rating.yes), 0)
         expect(row.score, 'seed ' + seed).toBe(earned + bonus - penalties)

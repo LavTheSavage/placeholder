@@ -143,7 +143,7 @@ it('limits a private peek and replacement choices to the performer across a rejo
   expect(liveView(s, active).deck).toHaveLength(0)
   expect(liveView(s, other).players.find((p) => p.id === active)?.score).toBe(-1)
 })
-it('publishes a reflected attack without exposing hands and removes it on a discard', () => {
+it('publishes a reflected attack without exposing hands and removes it on a void vote', () => {
   let s = dealt()
   const [active, other] = s.order
   s.players.find((p) => p.id === active)!.hand = ['reflect', 'steal']
@@ -160,8 +160,10 @@ it('publishes a reflected attack without exposing hands and removes it on a disc
     expect(v.me?.hand).toEqual([id === active ? 'steal' : 'block'])
   }
   const prompt = s.turn.box!.text
-  s = submit(s, active, { type: 'flag' })
-  expect(liveView(s, other)).toMatchObject({ attack: null, reflected: false, multiplier: 1 })
+  s = submit(s, other, { type: 'finish' })
+  s = hostAction(s, { type: 'tick', now: s.deadline! }).state
+  s = hostAction(s, { type: 'resolve', decision: 'void' }).state
+  expect(liveView(s, other).history[0]).toMatchObject({ text: null, points: 0 })
   expect(JSON.stringify(liveView(s, other))).not.toContain(prompt)
 })
 it('keeps full-hand offers private and preserves the three-card cap after a gold reward', () => {

@@ -3,7 +3,7 @@ import { createRelay } from './relay'
 import { localIce } from './stun'
 import { file, btn, fits } from './helpers'
 
-test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and paginated replay', async ({
+test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and filtered replay', async ({
   browser,
 }, info) => {
   test.setTimeout(170000)
@@ -43,7 +43,7 @@ test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and paginated
     // Pin only the pre-deal RNG seed so that this sequence is reproducible. All cards
     // are dealt, spent and earned in-game through the production host and clients.
     await host.evaluate(() => {
-      const key = 'dp:online:4'
+      const key = 'dp:online:5.1'
       const saved = JSON.parse(sessionStorage.getItem(key)!)
       saved.room.seed = 6002744
       sessionStorage.setItem(key, JSON.stringify(saved))
@@ -121,9 +121,7 @@ test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and paginated
     await btn(host, 'Reroll (−1)').tap()
     await pick(host)
     await expect(btn(host, 'Vote now')).toBeEnabled()
-    const discarded = await guest.locator('.flipped h2').innerText()
-    await btn(guest, 'Uncomfortable? Discard').tap()
-    await expect(guest.locator('.flipped h2')).not.toHaveText(discarded)
+    await expect(guest.getByRole('button', { name: /Discard/ })).toHaveCount(0)
     await perform(host, false)
 
     await btn(host, 'Start awards').tap()
@@ -134,11 +132,8 @@ test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and paginated
     await expect(guest.locator('.replay li')).toHaveCount(8)
     await btn(host, 'Final scores').tap()
     await btn(guest, 'Replay').tap()
-    await expect(guest.getByText('9 boxes')).toBeVisible()
-    await expect(guest.getByText(discarded, { exact: true })).toHaveCount(0)
+    await expect(guest.getByText('8 boxes')).toBeVisible()
     await expect(guest.getByText(original, { exact: true })).toBeVisible()
-    await btn(guest, 'More entries').tap()
-    await expect(guest.locator('.replay li')).toHaveCount(1)
     await guest.getByLabel('Filter replay').selectOption('reroll')
     await expect(guest.locator('.replay li')).toHaveCount(2)
     await expect(guest.locator('.replay .outcome')).toHaveText(['Rerolled', 'Rerolled'])
@@ -152,8 +147,6 @@ test('real deal, private Peek, Reflect, Twist, Reroll, Steal, Swap and paginated
     await expect(guest.getByText('Mina played Swap')).toBeVisible()
     await expect(guest.getByText('Sanu took your Twist')).toHaveCount(0)
     await guest.screenshot({ path: info.outputPath('card-log.png'), fullPage: true })
-    await btn(guest, 'More entries').tap()
-    await btn(guest, 'Previous entries').tap()
     await expect(guest.locator('.replay li')).toHaveCount(8)
     expect(errors).toEqual([])
   } finally {

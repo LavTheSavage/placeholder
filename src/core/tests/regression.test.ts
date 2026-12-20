@@ -4,7 +4,7 @@ import { dispatchPlayer } from '../engine'
 import { snapshot } from '../snapshots'
 import { validateDare } from '../validation'
 
-it('does not return a matching copy of a flagged dare from a different author', () => {
+it('does not return a matching copy of a skipped dare from a different author', () => {
   const s = go(
     lobby(2, { presets: 0 }),
     { type: 'submitDares', actor: 'p0', dares: ['Do a dance!', 'Draw a cloud'] },
@@ -13,31 +13,29 @@ it('does not return a matching copy of a flagged dare from a different author', 
   )
   const box = s.deck.find((b) => /^do /i.test(b.text))!
   const shown = expire(go(s, { type: 'openBox', box: box.id, actor: s.turn.performer }))
-  const after = go(shown, { type: 'flag', actor: 'p0' })
+  const after = go(shown, { type: 'skip', actor: shown.turn.performer }, next)
   expect([after.turn.box, ...after.deck].some((b) => b?.text.toLowerCase().includes('dance'))).toBe(
     false,
   )
 })
 
-it('lets a private Peek be flagged without revealing the dare to anyone else', () => {
-  const s = game()
-  const [p, q] = s.order
+it('protects a private Peek and refuses the retired discard action', () => {
+  const s = game(),
+    [p, q] = s.order
   hand(s, p, 'peek', 'peek')
   const a = go(s, power(p, 'peek', { box: 1 }))
-  rejects(a, { type: 'flag', actor: q })
-  const b = go(a, { type: 'flag', actor: p })
-  expect(b.phase).toBe('pick')
-  expect(b.deck.map((d) => d.id)).not.toContain(1)
+  expect(snapshot(a, p).me?.peek?.text).toBe(s.deck[0].text)
+  expect(snapshot(a, q).me?.peek).toBeNull()
+  rejects(a, { type: 'flag', actor: p } as never, power(p, 'peek', { box: 2 }))
+  const b = go(a, { type: 'openBox', actor: p, box: 2 })
+  expect(b.deck.some((item) => item.id === 1)).toBe(true)
   expect(snapshot(b, p).me?.peek).toBeNull()
-  expect(JSON.stringify(snapshot(b))).not.toContain(s.deck[0].text)
-  rejects(b, power(p, 'peek', { box: 2 }))
 })
-
-it('removes attack labels as well as the multiplier after a free discard', () => {
+it('resets the multiplier after skipping a doubled dare', () => {
   const s = pick(game())
   const [p, q] = s.order
   hand(s, q, 'double')
-  const after = go(expire(go(s, power(q, 'double'))), { type: 'flag', actor: p })
+  const after = go(expire(go(s, power(q, 'double'))), { type: 'skip', actor: p }, next)
   expect(snapshot(after)).toMatchObject({ attack: null, multiplier: 1, twist: null })
 })
 
@@ -104,18 +102,15 @@ it('rejects duplicate commands while accepting simultaneous votes from separate 
   expect(other.state.turn.done).toBe(true)
 })
 
-it('a delayed second flag from another player cannot discard the replacement', () => {
+it('does not let a late skip consume another turn', () => {
   const s = perform()
-  const [p, q] = s.order
-  const result = dispatchPlayer(s, p, { type: 'flag' }, snapshot(s, p).me!.ticket)
+  const p = s.turn.performer
+  const ticket = snapshot(s, p).me!.ticket
+  const result = dispatchPlayer(s, p, { type: 'skip' }, ticket)
   expect(result.ok).toBe(true)
-  expect(result.state.phase).toBe('perform')
-  const late = dispatchPlayer(result.state, q, { type: 'flag' }, snapshot(s, q).me!.ticket)
-  expect(late.ok).toBe(false)
-  expect(late.state).toBe(result.state)
+  expect(dispatchPlayer(result.state, p, { type: 'skip' }, ticket).ok).toBe(false)
   expect(result.state.history).toHaveLength(1)
 })
-
 it('a previous match ticket never works in a rematch', () => {
   const s = lobby()
   const t = snapshot(s, 'p0').me!.ticket
@@ -123,15 +118,16 @@ it('a previous match ticket never works in a rematch', () => {
   expect(dispatchPlayer(fresh, 'p0', { type: 'submitDares', dares: ['Old text'] }, t).ok).toBe(false)
 })
 
-it('keeps future turns intact when someone privately discards the last available box', () => {
-  const s = game(2, { presets: 2, powers: ['peek'] })
-  const p = s.order[0]
-  const after = go(s, power(p, 'peek', { box: 2 }), { type: 'flag', actor: p })
+it('keeps future turns intact when an empty vote is discarded', () => {
+  const s = perform(game(2, { presets: 2 }))
+  const after = go(expire(go(s, { type: 'finish', actor: s.turn.performer })), {
+    type: 'resolve',
+    decision: 'void',
+  })
   expect(after.phase).toBe('result')
-  expect(after.history[0]).toMatchObject({ outcome: 'flagged', text: null, author: null })
+  expect(after.history[0]).toMatchObject({ outcome: 'void', text: null, author: null })
   expect(perform(go(after, next)).phase).toBe('perform')
 })
-
 it('accepts punctuation-only and emoji dares as distinct, and counts duplicate phrases only once', () => {
   const s = lobby(2, { presets: 0 })
   const repeat = go(s, { type: 'submitDares', actor: 'p0', dares: ['Wave', 'WAVE!', 'wave.'] })

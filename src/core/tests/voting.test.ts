@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { snapshot } from '../snapshots'
 import { player } from '../validation'
-import { expire, finish, game, go, hand, next, perform, power, rates, rejects, votes } from './helpers'
+import { expire, finish, game, go, next, perform, rates, rejects, votes } from './helpers'
 import type { Action } from '../types'
 
 it('counts a tie as Done, enforces one vote per non-performer and separates the two votes', () => {
@@ -35,16 +35,16 @@ it('abstains for missing voters and gives zero on a Nope majority', () => {
 })
 it('lets the host reopen or settle an empty vote and never carries a late tick across phases', () => {
   let s = finish(perform())
-  rejects(s, { type: 'tick', now: s.now - 1 }, { type: 'resolve', decision: 'done' })
+  rejects(s, { type: 'tick', now: s.now - 1 }, { type: 'resolve', decision: 'void' })
   s = go(s, { type: 'tick', now: 500000 })
   expect(s.phase).toBe('decision')
   expect(s.deadline).toBeNull()
   const reopened = go(s, { type: 'resolve', decision: 'reopen' })
   expect(reopened.deadline).toBe(510000)
-  for (const decision of ['done', 'nope'] as const) {
-    const result = expire(go(s, { type: 'resolve', decision }))
-    expect(result.history[0].outcome).toBe(decision)
-  }
+  const result = go(s, { type: 'resolve', decision: 'void' })
+  expect(result.history[0].outcome).toBe('void')
+  expect(result.players.every((p) => p.points === 0 && p.skips === 0)).toBe(true)
+  rejects(s, { type: 'resolve', decision: 'done' } as never)
 })
 it('excludes author self-ratings and caps the bonus without capping the likes tiebreak', () => {
   const initial = game(6)
@@ -73,41 +73,27 @@ it('times performance only on request and rejects the wrong actor', () => {
   rejects(s, { type: 'startTimer', actor: p }, { type: 'finish', actor: q }, { type: 'skip', actor: q })
   expect(go(s, { type: 'tick', now: 1e7 }).phase).toBe('perform')
 })
-it('uses one free skip per player, then allows negative totals', () => {
-  let s = game(2, { rounds: 2, presets: 4 })
-  for (let i = 0; i < 4; i++) {
+it('gives each player three free skips and rejects a fourth until the next match', () => {
+  let s = game(2, { rounds: 4, presets: 8 })
+  for (let i = 0; i < 6; i++) {
     const actor = s.turn.performer
-    s = go(perform(s), { type: 'skip', actor })
-    expect(s.history[i].points).toBe(i < 2 ? 0 : -1)
-    expect(player(s, actor).skips).toBe(i < 2 ? 1 : 2)
-    s = go(s, next)
+    s = go(perform(s), { type: 'skip', actor }, next)
+    expect(s.history[i].points).toBe(0)
+    expect(player(s, actor).skips).toBe(Math.floor(i / 2) + 1)
   }
-  expect(s.players.every((p) => p.points === -1)).toBe(true)
+  for (let i = 0; i < 2; i++) {
+    s = perform(s)
+    rejects(s, { type: 'skip', actor: s.turn.performer })
+    s = go(rates(votes(finish(s), false)), next)
+  }
+  while (s.phase !== 'finished') s = go(s, next)
+  expect(s.players.every((p) => p.skips === 3 && p.points === 0)).toBe(true)
+  expect(go(s, { type: 'playAgain' }).players.every((p) => p.skips === 0)).toBe(true)
 })
-it('redacts a flag from anyone, wipes modifiers, ballots and timer, and preserves future boxes', () => {
-  let s = perform(game(2, { presets: 3 }))
-  const [p, q] = s.order
-  const old = s.turn.box!.text
-  hand(s, p, 'twist')
-  s = go(s, power(p, 'twist', { twist: 'silly' }), { type: 'startTimer', actor: p })
-  s = go(votes(finish(s)), { type: 'rate', actor: q, yes: true }, { type: 'flag', actor: q })
-  expect(s.phase).toBe('perform')
-  expect(s.turn).toMatchObject({
-    twist: null,
-    votes: {},
-    rating: { yes: 0, no: 0 },
-    rated: [],
-    timerUsed: false,
-    done: null,
-  })
-  expect(s.history[0]).toMatchObject({ text: null, author: null, outcome: 'flagged' })
-  expect(JSON.stringify(snapshot(s))).not.toContain(old)
-  expect(s.deadline).toBeNull()
-  s = go(s, { type: 'flag', actor: p })
-  expect(s.phase).toBe('result')
-  expect(s.deck).toHaveLength(1)
-  expect(s.players.every((p) => p.skips === 0 && p.points === 0 && p.bonus === 0)).toBe(true)
-  expect(perform(go(s, next)).phase).toBe('perform')
+it('rejects general discards even when a player has a timer or ballots in progress', () => {
+  const s = perform()
+  for (const state of [s, finish(s), votes(finish(s))])
+    for (const actor of s.order) rejects(state, { type: 'flag', actor } as never)
 })
 it('allows the host to move past an absent player without a skip penalty', () => {
   for (const s of [game(), perform()]) {

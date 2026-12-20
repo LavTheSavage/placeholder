@@ -45,6 +45,23 @@
     const id = prompts.get(box)?.author
     return id ? 'Written by ' + players.get(id) : 'DarePop preset'
   }
+  // A wall display cannot be scrolled. Cycle tied prompts one at a time
+  // and groups of four people, independently from each phone's replay pages.
+  let boxCount = $derived(game.passive ? 1 : 6)
+  let peopleCount = $derived(game.passive ? 4 : 10)
+  let pages = $derived(
+    Math.max(
+      Math.ceil((award?.boxes.length ?? 0) / boxCount),
+      Math.ceil((award?.players.length ?? 0) / peopleCount),
+    ),
+  )
+  $effect(() => {
+    const count = pages
+    if (!game.passive || count <= 1) return
+    const i = index
+    const timer = setInterval(() => (tiePage[i] = (pageFor(i) + 1) % count), 4800)
+    return () => clearInterval(timer)
+  })
   const units = [
     ['like', 'likes'],
     ['dislike', 'dislikes'],
@@ -78,18 +95,21 @@
 
 {#snippet winners(i: number, a: (typeof v.awards)[number])}
   {#if a.value > 0}
-    <div class="winners">
-      {#each a.players as id}
+    <div class={['winners', { grouped: game.passive && a.players.length > 1 }]}>
+      {#each a.players.slice(pageFor(i) * peopleCount, (pageFor(i) + 1) * peopleCount) as id}
         <span><Portrait look={game.looks[id]} size={56} /><strong>{players.get(id)}</strong></span>
       {/each}
-      {#each a.boxes.slice(pageFor(i) * 6, pageFor(i) * 6 + 6) as box}
+      {#each a.boxes.slice(pageFor(i) * boxCount, (pageFor(i) + 1) * boxCount) as box}
         <blockquote>
           <small>Box {box}</small>“{prompts.get(box)?.text}”
           {#if v.phase === 'finished'}<small>{author(box)}</small>{/if}
         </blockquote>
       {/each}
     </div>
-    {#if a.boxes.length > 6}
+    {#if game.passive && pages > 1}
+      <small class="cycle">Shared award · {pageFor(i) + 1} of {pages}</small>
+    {/if}
+    {#if a.boxes.length > 6 && !game.passive}
       <div class="button-row tied">
         <button
           class="round-button"
@@ -121,18 +141,18 @@
   {/if}
 {/snippet}
 {#snippet proceed(label: string)}
-  {#if game.isHost}
+  {#if game.canManage}
     <button
       data-advance
       class="yellow wide"
-      disabled={hold}
+      disabled={hold || game.managing}
       onclick={() => game.admin({ type: 'next' })}
     >
       {label}<Icon name="arrow" />
     </button>
   {:else}<p class="hint" role="status">Waiting for the host…</p>{/if}
 {/snippet}
-<div class="finale">
+<div class={['finale', { wall: game.passive }]}>
   {#if v.phase === 'awards' && award}
     {#key index}
       {#snippet prize()}
@@ -227,8 +247,12 @@
     {:else}
       <Replay {game} />
     {/if}
-    {#if game.isHost}
-      <button class="yellow wide" disabled={hold} onclick={() => game.admin({ type: 'playAgain' })}>
+    {#if game.canManage}
+      <button
+        class="yellow wide"
+        disabled={hold || game.managing}
+        onclick={() => game.admin({ type: 'playAgain' })}
+      >
         Play again<Icon name="arrow" />
       </button>
     {:else}<p class="hint">Stay here for a rematch in this room.</p>{/if}
@@ -279,6 +303,55 @@
   h2 {
     font: 800 clamp(2.2rem, 6vw, 3.9rem)/1 var(--display);
     letter-spacing: -0.055em;
+  }
+  .finale.wall {
+    max-width: min(96%, 1300px);
+    width: 100%;
+    margin: 2vh auto 0;
+    gap: 1.5vh;
+  }
+  .wall :global(section.stage),
+  .wall .compact {
+    gap: 1.4vh;
+    padding: 2.6vh 3vw;
+    min-height: 67vh;
+    align-content: center;
+  }
+  .wall :global(section.stage .cup) {
+    width: min(20vh, 180px);
+  }
+  .wall .prize {
+    gap: 1.7vh;
+    width: 100%;
+  }
+  .wall .winners {
+    width: 100%;
+    gap: 1.5vh;
+  }
+  .wall .winners.grouped {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .wall .winners.grouped span:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .wall .winners span {
+    font-size: clamp(1.2rem, min(2vw, 3.9vh), 2rem);
+  }
+  .wall .winners span :global(.portrait) {
+    width: min(7vh, 56px) !important;
+  }
+  .wall .winners blockquote {
+    font-size: clamp(1.35rem, min(2.5vw, 4.5vh), 2.9rem);
+    text-wrap: balance;
+  }
+  .wall .cycle {
+    font-size: clamp(1rem, 2.4vh, 1.55rem);
+    font-weight: 800;
+    color: var(--secondary);
+  }
+  .wall .badge {
+    font-size: clamp(1rem, 3vh, 1.75rem);
   }
   .prize {
     animation: rise 0.4s 0.6s var(--spring) both;

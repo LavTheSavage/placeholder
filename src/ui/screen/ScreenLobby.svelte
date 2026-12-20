@@ -2,7 +2,6 @@
   import type { Session } from '../../net/session.svelte'
   import RoomInvite from '../online/RoomInvite.svelte'
   import Portrait from '../online/Portrait.svelte'
-  import Settings from '../online/Settings.svelte'
   import Icon from '../online/Icon.svelte'
   import Gift from '../shared/Gift.svelte'
   let { game }: { game: Session } = $props()
@@ -10,22 +9,6 @@
   let list = $derived(v.players)
   let ready = $derived(list.filter((p) => p.online && p.ready).length)
   let options = $derived(v.settings)
-  let quick = $derived(
-    options.rounds === 1 &&
-      !options.minimum &&
-      options.presets === 10 &&
-      options.packs.length === 1 &&
-      options.packs[0] === 'home' &&
-      options.intensity === 'normal',
-  )
-  let rules: HTMLDialogElement
-  let editing = $state(false)
-  function quickRound() {
-    game.admin({
-      type: 'configure',
-      settings: { minimum: 0, rounds: 1, presets: 10, packs: ['home'], intensity: 'normal' },
-    })
-  }
 </script>
 
 <div class="laptop-lobby">
@@ -37,20 +20,13 @@
       </div>
       <div class="gift"><Gift number={3} /></div>
     </div>
-    <p>Each player joins on a phone. Keep this screen open for the whole game.</p>
+    <p>Each player joins on a phone. Your phone runs the show. Keep this display awake.</p>
     <RoomInvite {game} />
   </section>
   <section class="sheet column crew">
     <div class="section-head">
       <h2>Players · {list.length}/10</h2>
-      <button
-        onclick={() => {
-          editing = true
-          rules.showModal()
-        }}
-      >
-        <Icon name="settings" />Rules
-      </button>
+      <b>{ready} ready</b>
     </div>
     <div class={['arrivals', { crowded: list.length > 5 }]} aria-live="polite">
       {#each list as player (player.id)}
@@ -60,15 +36,9 @@
             <strong>{player.name}</strong>
             <small>{!player.online ? 'Away' : player.ready ? 'Ready' : 'Writing'}</small>
           </div>
-          {#if !player.online}
-            <button
-              class="round-button"
-              aria-label={'Remove ' + player.name}
-              onclick={() => game.admin({ type: 'remove', id: player.id })}
-            >
-              <Icon name="x" />
-            </button>
-          {:else if player.ready}<b><Icon name="check" /></b>{/if}
+          {#if player.id === game.captain}<b class="remote">
+              <Icon name="crown" />Host
+            </b>{:else if player.online && player.ready}<b><Icon name="check" /></b>{/if}
         </div>
       {:else}
         <div class="empty">
@@ -81,7 +51,7 @@
           <h3>Waiting for players…</h3>
           <p>
             {game.isFile
-              ? 'Testing alone? Open this file in two more windows and join by code.'
+              ? 'Open the player game in two more windows and join by code.'
               : 'Join with a code on at least two phones.'}
           </p>
         </div>
@@ -95,27 +65,14 @@
           : 'Optional dares'} · {options.presets}
         {options.presets === 1 ? 'preset' : 'presets'}
       </strong>
-      <div class="quick">
-        <button class="secondary" disabled={quick} onclick={quickRound}>
-          <Icon name="double" />Quick round
-        </button>
-        <span>
-          {quick ? 'Ready for a quick game.' : 'Try one round with 10 presets and no writing required.'}
-        </span>
+      <div class="remote-note">
+        <Icon name="screen" />{game.captain
+          ? 'Controls on ' + list.find((p) => p.id === game.captain)?.name + '’s phone'
+          : 'First phone to join controls the game'}
       </div>
-      <button
-        class="yellow wide"
-        disabled={list.length < 2 || ready !== list.length}
-        onclick={() => game.admin({ type: 'start' })}
-      >
-        Start game · {ready} ready <Icon name="arrow" />
-      </button>
     </div>
   </section>
 </div>
-<dialog class="dp-modal" aria-label="House rules" bind:this={rules} onclose={() => (editing = false)}>
-  {#if editing}<Settings {game} close={() => rules.close()} />{/if}
-</dialog>
 
 <style>
   .laptop-lobby {
@@ -129,7 +86,6 @@
     padding-inline: 1%;
   }
   .headline,
-  .quick,
   .person,
   .pals {
     display: flex;
@@ -246,18 +202,23 @@
   .summary strong {
     font-size: clamp(1rem, 1.3vw, 1.4rem);
   }
-  .summary .wide {
-    font-size: clamp(1.15rem, 1.65vw, 1.8rem);
+  .remote-note,
+  .person b.remote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    padding: 10px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--marigold);
   }
-  .quick span {
-    font-size: 0.95rem;
-    line-height: 1.3;
-    color: var(--secondary);
-    font-weight: 650;
+  .remote-note {
+    font-size: clamp(1.1rem, 1.7vw, 1.85rem);
   }
-  .quick button {
-    flex: none;
-    padding-inline: 14px;
+  .person b.remote {
+    font-size: 0.91rem;
+    padding: 4px 8px;
   }
   @keyframes arrive {
     from {
@@ -289,9 +250,6 @@
     .headline h1 {
       font-size: clamp(2.65rem, 10vw, 4.4rem);
     }
-    .quick {
-      flex-wrap: wrap;
-    }
   }
   @media (max-width: 500px) {
     .arrivals.crowded {
@@ -302,9 +260,6 @@
     }
     .crew .section-head h2 {
       font-size: 1.5rem;
-    }
-    .crew .section-head button {
-      padding-inline: 10px;
     }
   }
 </style>

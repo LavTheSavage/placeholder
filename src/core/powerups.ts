@@ -17,29 +17,13 @@ export function acceptOffer(p: Player, replace: number | null) {
   }
 }
 
-export function replaceBox(ctx: Context, cause: 'flagged' | 'rerolled', choice?: number) {
+function reroll(ctx: Context, choice: number) {
   const s = ctx.state
-  const t = s.turn
-  const extra = spare(s)
-  if (cause === 'rerolled') {
-    ensure(extra, 'Every remaining box is reserved for a turn.')
-    score(ctx, player(s, t.performer), -1)
-  }
-  record(ctx, cause, cause === 'rerolled' ? -1 : 0)
-  t.timerUsed = false
-  // An uncomfortable modifier can be the reason for flagging.
-  if (cause === 'flagged') {
-    t.attack = null
-    t.reflected = false
-    delete t.reflectedBy
-    t.twist = null
-    t.multiplier = 1
-  }
-  if (!extra) {
-    enter(ctx, 'result')
-    return
-  }
-  t.box = take(s, choice ?? draw(s, s.deck).id)
+  ensure(spare(s), 'Every remaining box is reserved for a turn.')
+  score(ctx, player(s, s.turn.performer), -1)
+  record(ctx, 'rerolled', -1)
+  s.turn.timerUsed = false
+  s.turn.box = take(s, choice)
   reveal(ctx)
 }
 
@@ -73,7 +57,7 @@ export function play(ctx: Context, p: Player, a: Play) {
   if (card === 'reroll' || (card === 'twist' && mine)) {
     phase(s, 'perform')
     ensure(mine, 'Only the performer can do that.')
-    if (card === 'reroll') replaceBox(ctx, 'rerolled', a.box)
+    if (card === 'reroll') reroll(ctx, a.box!)
     return
   }
 

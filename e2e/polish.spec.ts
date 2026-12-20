@@ -13,7 +13,7 @@ async function restore(p: Page, scenario: 'offers' | 'ties' | 'private') {
   await btn(p, 'Let’s play').click()
   await expect(btn(p, 'Rules')).toBeVisible()
   await p.evaluate((which) => {
-    const key = 'dp:online:4'
+    const key = 'dp:online:5.1'
     const saved = JSON.parse(sessionStorage.getItem(key)!)
     const s: Room = saved.room
     const host = s.players[0]

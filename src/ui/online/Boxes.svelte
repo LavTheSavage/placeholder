@@ -28,12 +28,12 @@
   $effect(() => {
     if (previewId !== undefined) {
       peeking = false
-      hidden = document.hidden
+      hidden = document.hidden || game.coveredPeek
       pause()
     }
   })
   function hide(away: boolean) {
-    hidden = away
+    game.coveredPeek = hidden = away
     pause()
   }
   function onVisibility() {
@@ -69,13 +69,6 @@
         Open this box
       </button>
       <button disabled={game.pending || lock} onclick={() => hide(true)}>Choose another</button>
-      <button
-        class="text-button"
-        disabled={game.pending || lock}
-        onclick={() => game.act({ type: 'flag' })}
-      >
-        Uncomfortable? Discard privately
-      </button>
     </div>
   {:else}
     <h2>

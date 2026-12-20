@@ -1,6 +1,6 @@
 import type { Room as PeerRoom, UserIdentity } from 'trystero'
 import { joinRoom } from 'trystero'
-import type { PlayerAction, Ticket } from '../core/types'
+import type { HostAction, PlayerAction, Ticket } from '../core/types'
 import type { Snapshot } from '../core/snapshots'
 
 export type FaceKind = 'tiger' | 'frog' | 'bunny'
@@ -15,8 +15,9 @@ export type Packet =
   | { kind: 'ping'; at: number }
   | { kind: 'pong'; at: number; hostTime: number; rev: number }
   | { kind: 'picture'; id: string; look: Look }
-  | { kind: 'view'; state: Snapshot; rev: number }
-  | { kind: 'error' | 'denied'; message: string }
+  | { kind: 'view'; state: Snapshot; rev: number; captain: string; confirmed?: number }
+  | { kind: 'manage'; rev: number; command: HostAction }
+  | { kind: 'error' | 'denied'; message: string; forRev?: number }
 
 export interface Transport {
   connect(code: string, identity: UserIdentity): Promise<void>
@@ -40,7 +41,7 @@ export class TrysteroTransport implements Transport {
   async connect(code: string, identity: UserIdentity) {
     const room = (this.room = joinRoom(
       {
-        appId: 'darepop.party.v4',
+        appId: 'darepop.party.v5.1',
         identity,
         password: code,
         maxReceiveBytes: 1024 * 1024,
@@ -48,7 +49,7 @@ export class TrysteroTransport implements Transport {
       },
       'party-' + code,
     ))
-    const action = room.makeAction<string>('game-v4')
+    const action = room.makeAction<string>('game-v5.1')
     this.push = action.send
     action.onMessage((data, { userId }) => {
       if (typeof data !== 'string' || data.length > 900000) return

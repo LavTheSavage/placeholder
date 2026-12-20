@@ -1,3 +1,4 @@
+import type { Challenge, Game, Attempt } from './bonus'
 import type { Power } from '../data/powerups'
 import type { Avatar } from '../data/avatars'
 
@@ -44,6 +45,9 @@ export interface Box {
 export type Phase =
   | 'lobby'
   | 'pick'
+  | 'choosing'
+  | 'mini'
+  | 'prize'
   | 'reaction'
   | 'perform'
   | 'completion'
@@ -54,7 +58,7 @@ export type Phase =
   | 'reveal'
   | 'finished'
   | 'ended'
-export type Outcome = 'done' | 'nope' | 'skipped' | 'blocked' | 'flagged' | 'rerolled' | 'absent'
+export type Outcome = 'done' | 'nope' | 'skipped' | 'blocked' | 'void' | 'rerolled' | 'absent'
 export interface Tally {
   yes: number
   no: number
@@ -109,6 +113,8 @@ export interface Room {
   deck: Box[]
   turn: Turn
   history: Entry[]
+  previousLikes: { id: string; likes: number }[]
+  bonus: Challenge | null
   awardIndex: number
   stage: number
 }
@@ -118,7 +124,9 @@ export type HostAction =
   | { type: 'remove'; id: string }
   | { type: 'configure'; settings: Partial<Settings> }
   | { type: 'tick'; now: number }
-  | { type: 'resolve'; decision: 'done' | 'nope' | 'reopen' }
+  | { type: 'chooseBonus' | 'cancelBonus' }
+  | { type: 'bonus'; kind: Game | 'random' }
+  | { type: 'resolve'; decision: 'void' | 'reopen' }
   | { type: 'start' | 'next' | 'playAgain' | 'end' | 'forfeitAbsent' }
 export type PlayerAction =
   | { type: 'submitDares'; dares: string[] }
@@ -126,7 +134,8 @@ export type PlayerAction =
   | { type: 'playPowerup'; card: Power; target?: string; box?: number; twist?: string }
   | { type: 'offer'; replace: number | null }
   | { type: 'vote' | 'rate'; yes: boolean }
-  | { type: 'startTimer' | 'finish' | 'skip' | 'flag' }
+  | { type: 'attempt'; value: Attempt }
+  | { type: 'startTimer' | 'finish' | 'skip' }
 // The host issues a fresh ticket each phase and after each accepted command from that seat.
 export interface Ticket {
   stage: number
@@ -137,7 +146,7 @@ export type GameEvent =
   | { type: 'phase'; phase: Phase }
   | { type: 'score'; player: string; delta: number }
   | { type: 'power'; player: string; card: Power }
-  | { type: 'reward'; player: string; reason: 'gold' | 'catchup' }
+  | { type: 'reward'; player: string; reason: 'gold' | 'catchup' | 'bonus' }
   | { type: 'recorded'; outcome: Outcome }
   | { type: 'turn'; player: string }
   | { type: 'revealBox'; box: number; gold: boolean }

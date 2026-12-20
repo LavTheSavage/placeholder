@@ -1,8 +1,9 @@
+import { chooseBonus, beginBonus, submitBonus, finishBonus } from './bonus'
 import { avatars } from '../data/avatars'
 import { powerIds } from '../data/powerups'
 import { awardNames } from './awards'
-import { buildDeck, spare, take } from './boxes'
-import { acceptOffer, closeReaction, play, replaceBox } from './powerups'
+import { buildDeck, take } from './boxes'
+import { acceptOffer, closeReaction, play } from './powerups'
 import { draw, shuffled } from './random'
 import { blankTurn, enter, nextTurn, reactionMs, record, skip, startTurn } from './turns'
 import type { Action, Context, HostAction, PlayerAction, Result, Room, Settings, Ticket } from './types'
@@ -16,7 +17,7 @@ import {
   validateDare,
   validSettings,
 } from './validation'
-import { closeVote, rate, settle, startRating, startVote, vote } from './voting'
+import { closeVote, rate, settle, startVote, vote } from './voting'
 
 export function defaults(): Settings {
   return {
@@ -56,6 +57,8 @@ export function createRoom(seed: number, options: Partial<Settings> = {}): Room 
     deck: [],
     turn: blankTurn(),
     history: [],
+    previousLikes: [],
+    bonus: null,
     awardIndex: 0,
     stage: 0,
   }
@@ -118,6 +121,7 @@ function start(ctx: Context) {
 }
 function advance(ctx: Context) {
   const s = ctx.state
+  if (s.phase === 'prize') return enter(ctx, 'pick')
   phase(s, 'result', 'awards', 'reveal')
   if (s.phase === 'result') nextTurn(ctx)
   else if (s.phase === 'reveal') enter(ctx, 'finished')
@@ -145,12 +149,21 @@ function host(ctx: Context, a: HostAction) {
       return
     case 'start':
       return start(ctx)
+    case 'chooseBonus':
+      return chooseBonus(ctx)
+    case 'cancelBonus':
+      phase(s, 'choosing')
+      return enter(ctx, 'pick')
+    case 'bonus':
+      return beginBonus(ctx, a.kind)
     case 'tick':
       ensure(integer(a.now, s.now, Number.MAX_SAFE_INTEGER - 1000000), 'The clock cannot go backwards.')
       s.now = a.now
       if (s.deadline === null || s.now < s.deadline) return
       // A delayed callback must not skip a newly opened voting window.
       if (s.phase === 'reaction') closeReaction(ctx)
+      else if (s.phase === 'choosing') enter(ctx, 'pick')
+      else if (s.phase === 'mini') finishBonus(ctx)
       else if (s.phase === 'perform') startVote(ctx)
       else if (s.phase === 'completion') closeVote(ctx)
       else if (s.phase === 'rating') settle(ctx)
@@ -158,9 +171,12 @@ function host(ctx: Context, a: HostAction) {
       return
     case 'resolve':
       phase(s, 'decision')
-      ensure(['reopen', 'done', 'nope'].includes(a.decision), 'Choose how to settle the vote.')
+      ensure(['reopen', 'void'].includes(a.decision), 'Choose how to settle the vote.')
       if (a.decision === 'reopen') startVote(ctx)
-      else startRating(ctx, a.decision === 'done')
+      else {
+        record(ctx, 'void')
+        enter(ctx, 'result')
+      }
       return
     case 'forfeitAbsent':
       phase(s, 'pick', 'perform')
@@ -178,6 +194,11 @@ function host(ctx: Context, a: HostAction) {
     case 'playAgain': {
       phase(s, 'finished', 'ended')
       const fresh = createRoom(s.seed, s.settings)
+      // Only previously revealed totals can become a crew question.
+      if (s.phase === 'finished')
+        fresh.previousLikes = s.players
+          .filter((p) => p.online && !p.spectator)
+          .map(({ id, likes }) => ({ id, likes }))
       fresh.now = s.now
       fresh.stage = s.stage
       for (const p of s.players.filter((p) => p.online))
@@ -216,7 +237,7 @@ function act(ctx: Context, id: string, a: PlayerAction) {
     case 'playPowerup':
       return play(ctx, p, a)
     case 'offer':
-      phase(s, 'pick', 'reaction', 'perform', 'completion', 'rating', 'decision', 'result')
+      phase(s, 'pick', 'reaction', 'perform', 'completion', 'rating', 'decision', 'result', 'prize')
       return acceptOffer(p, a.replace)
     case 'startTimer':
       phase(s, 'perform')
@@ -231,22 +252,8 @@ function act(ctx: Context, id: string, a: PlayerAction) {
       if (a.type === 'skip') skip(ctx)
       else startVote(ctx)
       return
-    case 'flag':
-      if (s.phase === 'pick') {
-        // A peek must be discardable without first showing it to the whole room.
-        ensure(mine && s.turn.peek !== null, 'Only the player who peeked may discard this box.')
-        s.turn.box = take(s, s.turn.peek)
-        s.turn.peek = null
-        record(ctx, 'flagged')
-        enter(ctx, spare(s) ? 'pick' : 'result')
-        return
-      }
-      phase(s, 'perform', 'completion', 'decision', 'rating')
-      s.turn.votes = {}
-      s.turn.done = null
-      s.turn.rated = []
-      s.turn.rating = { yes: 0, no: 0 }
-      return replaceBox(ctx, 'flagged')
+    case 'attempt':
+      return submitBonus(ctx, id, a.value)
     case 'vote':
     case 'rate':
       ensure(typeof a.yes === 'boolean', 'Pick a voting option.')

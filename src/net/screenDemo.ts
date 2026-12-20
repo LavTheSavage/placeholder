@@ -35,6 +35,23 @@ export function demoRoom() {
 
 export function nextDemoAction(s: Room): Action | null {
   const t = s.turn
+  if (s.phase === 'mini') {
+    const b = s.bonus!
+    const actor = b.contestants.find((id) => id !== s.order[0] && !b.marks.some((m) => m.id === id))
+    if (!actor || s.now < b.start + b.target * (b.kind === 'timer' ? 1 : 0) + 350) return null
+    const value =
+      b.kind === 'circle'
+        ? Array.from({ length: 41 }, (_, i): [number, number] => [
+            Math.round(500 + 300 * Math.cos((i * Math.PI) / 20)),
+            Math.round(500 + 220 * Math.sin((i * Math.PI) / 20)),
+          ])
+        : b.kind === 'guess'
+          ? actor === s.order[1]
+            ? 26
+            : 74
+          : 0
+    return { type: 'attempt', actor, value }
+  }
   if (s.phase === 'reaction' && !t.attack && s.deadline && s.deadline - s.now < 3800) {
     if (s.index === 0) return { type: 'playPowerup', actor: s.order[1], card: 'double' }
     if (s.index === 1) return { type: 'playPowerup', actor: s.order[2], card: 'twist', twist: 'silly' }

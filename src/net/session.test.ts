@@ -217,10 +217,144 @@ it('runs an isolated demo with the normal timer, public scores, scripted votes a
   demo.simulate({ type: 'openBox', box: 2 })
   vi.advanceTimersByTime(5100)
   expect(demo.view?.twist).toBe('silly')
-  demo.simulate({ type: 'flag' })
-  expect(demo.view?.history.at(-1)?.text).toBeNull()
+  demo.simulate({ type: 'skip' })
+  expect(demo.view?.history.at(-1)?.points).toBe(0)
   demo.stop()
   expect(vi.getTimerCount()).toBe(0)
   expect(make).not.toHaveBeenCalled()
   expect(demo.status).toBe('home')
+})
+
+it('gives only one live phone room controls, hands off on disconnect and rejects stale or invalid commands', async () => {
+  const link = new Link(),
+    screen = new Session(() => link)
+  await screen.startScreen()
+  const hello = (id: string, name: string) =>
+    link.onMessage(id, { kind: 'hello', profile: { ...guestProfile, name } })
+  hello('alpha', 'Alpha')
+  hello('beta', 'Beta')
+  expect(screen.passive).toBe(true)
+  expect(screen.captain).toBe('alpha')
+  const rev = () => link.out.filter((m) => m.kind === 'view').at(-1)!.rev
+  const manage = (
+    id: string,
+    command: Extract<Packet, { kind: 'manage' }>['command'],
+    version = rev(),
+  ) => link.onMessage(id, { kind: 'manage', rev: version, command })
+  const initial = rev()
+  const quick = { type: 'configure', settings: { rounds: 1, minimum: 0 } } as const
+  manage('beta', quick)
+  expect(screen.view!.settings.minimum).toBe(3)
+  manage('alpha', { type: 'remove', id: 'beta' })
+  manage('alpha', { type: 'presence', id: 'beta', online: false })
+  expect(screen.view!.players[1].online).toBe(true)
+  manage('alpha', quick)
+  expect(screen.view!.settings.minimum).toBe(0)
+  manage('alpha', { type: 'start' }, initial)
+  expect(screen.view!.phase).toBe('lobby')
+  manage('alpha', { type: 'start' })
+  expect(screen.view!.phase).toBe('pick')
+  link.onPeerLeave('alpha')
+  expect(screen.captain).toBe('beta')
+  hello('alpha', 'Alpha')
+  expect(screen.captain).toBe('beta')
+  manage('alpha', { type: 'bonus', kind: 'timer' })
+  expect(screen.view!.phase).toBe('pick')
+  manage('beta', { type: 'chooseBonus' })
+  manage('beta', { type: 'bonus', kind: 'timer' })
+  expect(screen.view!.phase).toBe('mini')
+  vi.advanceTimersByTime(21000)
+  expect(screen.view!.phase).toBe('prize')
+  expect(screen.view!.bonus?.winners).toHaveLength(0)
+  expect(screen.view!.me).toBeNull()
+  manage('beta', { type: 'next' })
+  expect(screen.view!.phase).toBe('pick')
+  screen.stop()
+})
+
+it('accepts a phone control sent alongside a private draft, then rejects a duplicate across stages', async () => {
+  const link = new Link(),
+    laptop = new Session(() => link)
+  await laptop.startScreen()
+  for (const id of ['first', 'other'])
+    link.onMessage(id, { kind: 'hello', profile: { ...guestProfile, name: id } })
+  const latest = () => link.out.filter((m) => m.kind === 'view').at(-1)!
+  const before = latest()
+  link.onMessage('other', {
+    kind: 'action',
+    action: { type: 'submitDares', dares: ['Read a poem'] },
+    ticket: before.state.me!.ticket,
+  })
+  expect(latest().rev).toBeGreaterThan(before.rev)
+  const request = {
+    kind: 'manage',
+    rev: before.rev,
+    command: { type: 'configure', settings: { minimum: 0 } },
+  } as const
+  link.onMessage('first', request)
+  expect(laptop.view?.settings.minimum).toBe(0)
+  expect(
+    link.out
+      .filter((m) => m.kind === 'view')
+      .filter((m) => m.state.me?.id === 'first')
+      .at(-1)?.confirmed,
+  ).toBe(before.rev)
+  expect(latest().confirmed).toBeUndefined()
+  link.onMessage('first', { ...request, command: { type: 'start' } })
+  expect(laptop.view?.phase).toBe('lobby')
+  link.onMessage('first', { kind: 'manage', rev: latest().rev, command: { type: 'start' } })
+  expect(laptop.view?.phase).toBe('pick')
+  link.onMessage('first', { kind: 'manage', rev: latest().rev, command: { type: 'chooseBonus' } })
+  expect(laptop.view?.phase).toBe('choosing')
+  link.onPeerLeave('first')
+  expect(laptop.captain).toBe('other')
+  link.onMessage('first', { kind: 'manage', rev: latest().rev, command: { type: 'cancelBonus' } })
+  expect(laptop.view?.phase).toBe('choosing')
+  link.onMessage('other', { kind: 'manage', rev: latest().rev, command: { type: 'cancelBonus' } })
+  expect(laptop.view?.phase).toBe('pick')
+  expect(laptop.view?.canBonus).toBe(false)
+  laptop.stop()
+})
+
+it('keeps the phone waiting for its own confirmation through unrelated updates, late errors and sync', async () => {
+  const engine = new Link(),
+    controller = new Link()
+  const laptop = new Session(() => engine),
+    phone = new Session(() => controller)
+  await laptop.startScreen()
+  await phone.start(hostProfile, laptop.code)
+  controller.onPeerJoin(laptop.id)
+  const sendView = () => {
+    for (const m of engine.out.splice(0))
+      if (m.kind === 'view' && m.state.me?.id === phone.id) controller.onMessage(laptop.id, m)
+  }
+  engine.onMessage(phone.id, controller.out.shift()!)
+  engine.onMessage('other', { kind: 'hello', profile: guestProfile })
+  sendView()
+  phone.admin({ type: 'configure', settings: { minimum: 0 } })
+  const request = controller.out.find((m) => m.kind === 'manage')!
+  expect(phone.managing).toBe(true)
+  engine.onMessage('other', {
+    kind: 'action',
+    action: { type: 'submitDares', dares: ['Wave'] },
+    ticket: phone.view!.me!.ticket,
+  })
+  sendView()
+  expect(phone.managing).toBe(true)
+  engine.onMessage(phone.id, request)
+  engine.out = []
+  engine.onMessage(phone.id, { kind: 'sync' })
+  sendView()
+  expect(phone.managing).toBe(false)
+  expect(phone.view?.settings.minimum).toBe(0)
+  phone.admin({ type: 'start' })
+  controller.onMessage(laptop.id, { kind: 'error', forRev: request.rev, message: 'Late error' })
+  expect(phone.managing).toBe(true)
+  expect(phone.notice).toBe('')
+  engine.onMessage(phone.id, controller.out.at(-1)!)
+  sendView()
+  expect(phone.managing).toBe(false)
+  expect(phone.view?.phase).toBe('pick')
+  laptop.stop()
+  phone.stop()
 })

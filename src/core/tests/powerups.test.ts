@@ -222,7 +222,7 @@ it('replays a reflected Swap with its actual defender and withholds the log thro
     attack: { card: 'swap', actor: attacker },
   })
 })
-it('does not retain a discarded reflected prompt or its card history in the replacement', () => {
+it('does not retain a reflected prompt or its card history after an empty ballot is voided', () => {
   let s = game(2)
   const [a, b] = s.order
   hand(s, a, 'reflect')
@@ -231,8 +231,9 @@ it('does not retain a discarded reflected prompt or its card history in the repl
     pick(s),
     power(b, 'double'),
     power(a, 'reflect'),
-    { type: 'flag', actor: b },
-    { type: 'skip', actor: b },
+    { type: 'finish', actor: b },
+    { type: 'tick', now: 100000 },
+    { type: 'resolve', decision: 'void' },
   )
   for (const h of s.history) {
     expect(h).not.toHaveProperty('attack')

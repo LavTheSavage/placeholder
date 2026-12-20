@@ -1,3 +1,4 @@
+import { bonusView, canOfferBonus } from './bonus'
 import { awards, standings } from './awards'
 import { spare } from './boxes'
 import { completion } from './turns'
@@ -48,6 +49,8 @@ export function snapshot(s: Room, viewer?: string, historyMode: 'full' | 'live' 
   }))
   return structuredClone({
     phase: s.phase,
+    bonus: bonusView(s, viewer),
+    canBonus: canOfferBonus(s),
     now: s.now,
     deadline: s.deadline,
     settings: s.settings,

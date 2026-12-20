@@ -39,13 +39,8 @@ for (const screen of [false, true])
           await host.getByPlaceholder('Your name').fill('Asha')
           await btn(host, 'Create room').click()
         }
-        await btn(host, 'Let’s play').click()
-        await btn(host, 'Rules').click()
-        await host.getByLabel('Rounds', { exact: true }).fill('1')
-        await host.getByLabel('Dares per player').fill('0')
-        await host.getByLabel('Vote (sec)', { exact: true }).fill('60')
-        await host.getByLabel('Rating (sec)', { exact: true }).fill('60')
-        await btn(host, 'Save rules').click()
+        if (!screen) await btn(host, 'Let’s play').click()
+        await expect(host.getByTestId('room-code')).toBeVisible()
         const link = host.url()
         const peers = devices.slice(1)
         for (let start = 0; start < peers.length; start += 3) {
@@ -71,7 +66,16 @@ for (const screen of [false, true])
           await expect(host.locator('.person img')).toHaveCount(3)
           await host.screenshot({ path: info.outputPath('ten-lobby.png'), fullPage: true })
         }
-        await host.getByRole('button', { name: /^Start game/ }).click()
+        const manager = (
+          await Promise.all(pages.map(async (p) => ((await btn(p, 'Rules').isVisible()) ? p : null)))
+        ).find(Boolean)!
+        await btn(manager, 'Rules').click()
+        await manager.getByLabel('Rounds', { exact: true }).fill('1')
+        await manager.getByLabel('Dares per player').fill('0')
+        await manager.getByLabel('Vote (sec)', { exact: true }).fill('60')
+        await manager.getByLabel('Rating (sec)', { exact: true }).fill('60')
+        await btn(manager, 'Save rules').click()
+        await btn(manager, 'Start game').click()
         if (screen) {
           await expect(host.locator('.board-scores .player')).toHaveCount(10)
           await fits(host)
@@ -80,6 +84,23 @@ for (const screen of [false, true])
         await Promise.all(
           pages.map((p) => expect(p.locator('.sealed')).toHaveCount(9, { timeout: 12000 })),
         )
+        await btn(manager, 'Play a minigame').click()
+        await btn(manager, 'Closest number').click()
+        await Promise.all(
+          pages.map(async (p) => {
+            await p.getByLabel('Your guess').fill('47')
+            await btn(p, 'Lock in guess').click()
+            await expect(p.locator('.mark.win')).toHaveCount(10, { timeout: 20000 })
+            await expect(p.locator('.hand .row button')).toHaveCount(2)
+          }),
+        )
+        if (screen) {
+          await expect(host.locator('button')).toHaveCount(0)
+          await expect(host.locator('.mark.win').last()).toBeInViewport({ ratio: 0.99 })
+          await host.screenshot({ path: info.outputPath('ten-prizes.png') })
+        }
+        await btn(manager, 'Back to boxes').click()
+        await Promise.all(pages.map((p) => expect(p.locator('.sealed')).toHaveCount(9)))
         const active = async () =>
           (
             await Promise.all(
@@ -104,7 +125,7 @@ for (const screen of [false, true])
             await fits(p)
           }),
         )
-        await btn(host, 'Next turn').click()
+        await btn(manager, 'Next turn').click()
         await Promise.all(
           pages.map((p) => expect(p.locator('.sealed')).toHaveCount(9, { timeout: 15000 })),
         )

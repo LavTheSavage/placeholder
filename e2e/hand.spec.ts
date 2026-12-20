@@ -3,7 +3,7 @@ import { createRelay } from './relay'
 import { localIce } from './stun'
 import { file, btn, fits } from './helpers'
 
-test('three-card limit, replace, decline, reconnect to a private Peek and discard it', async ({
+test('three-card limit, replace, decline, reconnect to a private Peek and choose a different gift', async ({
   browser,
 }, info) => {
   test.setTimeout(135000)
@@ -76,14 +76,14 @@ test('three-card limit, replace, decline, reconnect to a private Peek and discar
     await expect(first.locator('.secret h2')).toHaveText(secret, { timeout: 30000 })
     await expect(second.locator('.sealed')).toHaveCount(6, { timeout: 30000 })
     await expect(second.getByText(secret, { exact: true })).toHaveCount(0)
-    await btn(first, 'Uncomfortable? Discard privately').tap()
-    await expect(first.locator('.sealed')).toHaveCount(5)
+    await btn(first, 'Choose another').tap()
+    await expect(first.locator('.sealed')).toHaveCount(6)
     await expect(btn(first, 'Peek')).toHaveCount(0)
-    await expect(second.locator('.sealed')).toHaveCount(5, { timeout: 30000 })
+    await expect(second.locator('.sealed')).toHaveCount(6, { timeout: 30000 })
     for (const p of [first, second]) {
-      await p.locator('.sealed').first().tap()
-      await expect(btn(p, 'Skip (free)')).toBeEnabled({ timeout: 12000 })
-      await btn(p, 'Skip (free)').tap()
+      await p.locator('.sealed').last().tap()
+      await expect(btn(p, 'Skip (3 left)')).toBeEnabled({ timeout: 12000 })
+      await btn(p, 'Skip (3 left)').tap()
       await btn(host, p === first ? 'Next turn' : 'Start awards').tap()
     }
     for (let i = 0; i < 5; i++) await btn(host, 'Next award').tap()
@@ -91,9 +91,9 @@ test('three-card limit, replace, decline, reconnect to a private Peek and discar
     await expect(guest.locator('.replay li')).toHaveCount(6)
     await btn(host, 'Final scores').tap()
     await btn(guest, 'Replay').tap()
-    await expect(guest.locator('.replay li')).toHaveCount(7)
+    await expect(guest.locator('.replay li')).toHaveCount(6)
     await expect(guest.getByText(secret, { exact: true })).toHaveCount(0)
-    await expect(guest.getByText('Discarded', { exact: true })).toBeVisible()
+    await expect(guest.getByText('Discarded', { exact: true })).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     ice.close()

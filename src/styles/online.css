@@ -513,3 +513,104 @@
     line-height: 1.05;
   }
 }
+@media (max-width: 780px) {
+  /* Keep the game in its own scroll area above the phone controls. */
+  #app:has(.handset) {
+    height: calc(100vh - 68px - max(9px, env(safe-area-inset-bottom)));
+    height: calc(100dvh - 68px - max(9px, env(safe-area-inset-bottom)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .online:has(.handset) {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: 24px;
+  }
+  .online:has(.handset) .top {
+    padding-bottom: 10px;
+  }
+  .online .match.handset {
+    margin-top: 12px;
+    gap: 14px;
+  }
+  .handset .left {
+    gap: 8px;
+  }
+  .handset .turn-info {
+    gap: 13px;
+    padding: 0 4px;
+  }
+  .handset .turn-info .spot {
+    max-width: 58px;
+  }
+  .handset .who h1 {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    margin-top: 4px;
+  }
+  .handset .who .stamp {
+    font-size: 0.72rem;
+    rotate: 0deg;
+  }
+  .handset .stage {
+    gap: 13px;
+    padding: 18px 14px;
+    min-height: 230px;
+  }
+  .handset .selection {
+    gap: 7px;
+  }
+  .handset .selection h2 {
+    font-size: 1.72rem;
+  }
+  .handset:has(.play-mini) {
+    --menu: 68px;
+  }
+  .handset .selection:has(.peek) {
+    --peek: 50px;
+  }
+  .handset .selection:has(.round-button) {
+    --menu: 64px;
+  }
+  .handset:has(.play-mini) .selection:has(.round-button) {
+    --menu: 132px;
+  }
+  .handset .selection .grid {
+    gap: 7px 4%;
+    width: min(100%, 43vh);
+    width: min(
+      100%,
+      clamp(
+        204px,
+        calc(
+          100dvh - 400px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--menu, 0px) -
+            var(--peek, 0px)
+        ),
+        356px
+      )
+    );
+    margin: 6px auto;
+  }
+  .handset .grid .sealed {
+    max-width: 108px;
+  }
+  .handset .stage .ballots button {
+    min-height: 66px;
+  }
+  .handset .stage .button-row {
+    gap: 9px;
+  }
+  .handset .hand,
+  .handset .board-scores {
+    scroll-margin-top: 50px;
+  }
+  .handset .hand:focus,
+  .handset .board-scores:focus {
+    outline: 0;
+  }
+  .handset .extras {
+    margin-top: 6px;
+  }
+  .online .split:has(.controller) .roster {
+    max-height: 165px;
+    overflow-y: auto;
+  }
+}

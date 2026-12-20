@@ -39,7 +39,7 @@ test('a third phone can reflect Swap, then all three agree on the turn, award an
     await btn(host, 'Save rules').tap()
     // Choose only the seed. The real deal gives Block, Swap and Reflect respectively.
     await host.evaluate(() => {
-      const key = 'dp:online:4'
+      const key = 'dp:online:5.1'
       const saved = JSON.parse(sessionStorage.getItem(key)!)
       saved.room.seed = 2302
       sessionStorage.setItem(key, JSON.stringify(saved))
@@ -79,8 +79,8 @@ test('a third phone can reflect Swap, then all three agree on the turn, award an
     for (const p of [attacker, defender]) {
       await btn(host, 'Next turn').tap()
       await p.locator('.sealed').first().tap()
-      await expect(btn(p, 'Skip (free)')).toBeEnabled({ timeout: 10000 })
-      await btn(p, 'Skip (free)').tap()
+      await expect(btn(p, 'Skip (3 left)')).toBeEnabled({ timeout: 10000 })
+      await btn(p, 'Skip (3 left)').tap()
     }
     await btn(host, 'Start awards').tap()
     for (let i = 0; i < 5; i++) await btn(host, 'Next award').tap()
