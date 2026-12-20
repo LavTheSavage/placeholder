@@ -1,0 +1,70 @@
+@font-face {
+  font-family: Bricolage;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: DM;
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+}
+:root {
+  color-scheme: light;
+  --cream: #fff4dc;
+  --ink: #231f20;
+  --tomato: #f44832;
+  --marigold: #ffbc24;
+  --mint: #38ceae;
+  --gold: #e9a91b;
+  --paper-shadow: #e7d3ad;
+  --paper: var(--cream);
+  --sheet: #fffdf3;
+  --text: var(--ink);
+  --secondary: #625746;
+  --rule: #c7b893;
+  --red-text: #c32d20;
+  --display: Bricolage, 'Arial Black', system-ui, sans-serif;
+  --body: DM, system-ui, sans-serif;
+  --poster: clamp(2.6rem, 5.3vw, 5rem);
+  --title: clamp(2rem, 3.8vw, 3.5rem);
+  --lead: clamp(1.1rem, 1.8vw, 1.35rem);
+  --small: 0.9rem;
+  --gap: clamp(16px, 3vw, 40px);
+  --unit: 4px;
+  --tap: 48px;
+  --outline: 3px solid var(--ink);
+  --radius: 28px;
+  --hard-shadow: 6px 7px 0 var(--ink);
+  --button-shadow: 3px 4px 0 var(--ink);
+  --spring: cubic-bezier(0.19, 0.86, 0.3, 1.3);
+  --quick: 175ms;
+  --pop: 420ms;
+  --safe-bottom: max(18px, env(safe-area-inset-bottom));
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #272223;
+  --sheet: #3a3230;
+  --text: #fff6db;
+  --rule: #716153;
+  --secondary: #ead7ba;
+  --red-text: #ff937e;
+  --ink: #171416;
+  --marigold: #ffcc59;
+  --mint: #74dec5;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

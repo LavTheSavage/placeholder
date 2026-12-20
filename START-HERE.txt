@@ -1,0 +1,65 @@
+DAREPOP!  0.4.0     •     PHASE 4
+Play on a laptop and use your phones as controllers.
+
+TRY IT ALONE IN ABOUT A MINUTE
+
+1. Extract this ZIP. Open the darepop folder and then dist.
+2. Double-click DarePop.html. On Windows you can also right-click it, choose
+   Open with and select Chrome or Edge. Use the actual browser window.
+3. Select Try screen demo. Read the safety note and select Let’s play.
+   No player name, installation, account or internet connection is needed.
+4. Press 1 or click the first box. Watch the countdown. A demo player
+   plays Double Dare. When the dare appears, select Vote now.
+5. The simulated players vote and rate. Look for +4 pts. Select Next turn.
+   Try another box. You can skip a turn or discard anything uncomfortable.
+6. Play all three turns, then select Start awards. Continue to Reveal writers
+   and Final scores. Choose Replay to check the results. Play again restarts
+   the demo. Use the exit arrow and Back home to leave.
+
+USE ONE COMPUTER TO TEST A REAL ROOM
+
+1. Connect to the internet. Open DarePop.html in a fresh Chrome or Edge
+   window. Select Host on laptop, then Quick round. Keep this window awake.
+   The laptop does not occupy a player seat.
+2. Open the same file in two more fresh windows. In each new window, type
+   a different name and select Join with a code. Enter the seven characters
+   shown on the first window. Select Join room. Accept the safety note if
+   prompted. A photo is optional. Keep the windows visible side by side.
+3. When two players are ready, select Start game in the laptop window.
+   Quick round includes ten built-in dares. Writing your own is optional.
+4. Pick a box in the active player’s window. Wait five seconds, perform the
+   dare and tap Vote now. The other player selects Done! or Nope. Both
+   players rate the dare. Continue from the laptop after each result.
+5. Each player gets one turn. Finish the awards and check the final scores.
+   Play again brings everyone back to the same room.
+
+PLAY WITH PHONES
+
+Open the same version on every device. The easiest way to use a QR code
+is to serve the contents of dist on a static HTTPS site. A separate site
+ZIP contains just the prebuilt website. Open its HTTPS address on your
+laptop and select Host on laptop. Scan the QR with each phone and join.
+You need 2–10 players plus the laptop. Keep everyone connected to the internet.
+
+Local files and localhost show a room code. Phones cannot use the laptop's
+localhost address. If a phone opens a file preview, use the HTTPS site.
+If joining stalls, check the code, version and host window. Retry with all
+devices on Wi-Fi with internet. Some networks restrict direct connections.
+
+CHECK IT TOGETHER
+
+• On iPhone Safari, scan the QR code, crop a photo, rotate the screen and
+  refresh that same tab. Confirm the same seat and picture return.
+• On Android Chrome, join by code, change pages of gifts on your turn,
+  vote and confirm the shared score matches. Try leaving a vote unanswered.
+• For a privacy check, choose Rules on the laptop, select No cards, turn
+  on Peek, and save. On the active phone tap Peek and pick a gift. Only
+  that phone should show the dare until it is opened and the countdown ends.
+
+KEYS ON THE LAPTOP
+
+F toggles fullscreen in supported browsers. M toggles sound.
+N advances a result, award or writer reveal. Tab and Enter work on buttons.
+Number keys open gifts only during the demo.
+
+For building and automated tests, open README.md and CHECKS.md.

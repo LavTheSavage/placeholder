@@ -1,0 +1,38 @@
+{
+  "name": "darepop",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check && vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "export": "npm run build && node scripts/export.mjs",
+    "test:browser": "npm run export && playwright test",
+    "test:table": "npm run export && playwright test --config=playwright.table.ts"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@playwright/test": "1.62.0",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "svelte": "5.62.0",
+    "svelte-check": "4.8.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "trystero": "0.27.0"
+  }
+}

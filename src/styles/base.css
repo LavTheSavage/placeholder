@@ -1,0 +1,78 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: 500 1rem/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0.062;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' width='140' height='140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h140v140H0z' filter='url(%23n)' opacity='.97'/%3E%3C/svg%3E");
+}
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.03;
+}
+h1 {
+  font-size: var(--poster);
+}
+h2 {
+  font-size: var(--title);
+}
+button {
+  font: 800 1rem var(--body);
+  color: var(--ink);
+  background: var(--cream);
+  cursor: pointer;
+  border: 2.5px solid var(--ink);
+  border-radius: 99px;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 9px 21px;
+  box-shadow: var(--button-shadow);
+  transition: transform var(--quick) var(--spring);
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+@media (hover: hover) {
+  button:hover {
+    transform: translateY(-3px) rotate(-1deg);
+  }
+}
+button:active {
+  transform: translate(2px, 3px) scale(0.97);
+}
+:focus-visible {
+  outline: 4px solid #1760b3;
+  outline-offset: 5px;
+}
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+button svg {
+  width: 22px;
+  height: 22px;
+}

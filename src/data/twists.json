@@ -1,0 +1,10 @@
+[
+  {"id":"quiet","label":"Quieter"},
+  {"id":"silly","label":"Sillier"},
+  {"id":"fast","label":"Faster"},
+  {"id":"accent","label":"In a Funny Accent","hint":"Invent a cartoon voice."},
+  {"id":"twice","label":"Do It Twice"},
+  {"id":"balance","label":"While Standing on One Leg","hint":"Stay seated on the move. Balance a pretend crown instead."},
+  {"id":"villain","label":"Like a Dramatic Movie Villain"},
+  {"id":"slow","label":"In Slow Motion"}
+]
